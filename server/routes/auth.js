@@ -4,6 +4,10 @@ import { hashPin, verifyPin, signToken, requireAuth } from '../auth.js';
 
 const router = Router();
 
+const MAX_PIN_ATTEMPTS = 5;
+const LOCK_MINUTES = 15;
+const LOCKED_MESSAGE = `Too many wrong PINs. Try again in ${LOCK_MINUTES} minutes.`;
+
 // Public list of group member names (never exposes PIN hash or push tokens)
 router.get('/users', async (_req, res) => {
   try {
@@ -57,19 +61,36 @@ router.post('/auth/login', async (req, res) => {
   }
 
   try {
+    // Count the attempt before checking the PIN, in one statement, so parallel
+    // guesses cannot slip past the limit. An expired lock starts a fresh count.
     const { rows } = await pool.query(
-      `SELECT id, name, pin, reminder_times, (push_subscription IS NOT NULL) AS has_push, created_at
-       FROM users
-       WHERE id = $1`,
-      [userId]
+      `UPDATE users SET
+         pin_attempts = CASE WHEN pin_locked_until IS NULL THEN pin_attempts + 1 ELSE 1 END,
+         pin_locked_until = CASE
+           WHEN pin_locked_until IS NULL AND pin_attempts + 1 >= $2
+           THEN NOW() + make_interval(mins => $3)
+         END
+       WHERE id = $1 AND (pin_locked_until IS NULL OR pin_locked_until <= NOW())
+       RETURNING id, name, pin, reminder_times, (push_subscription IS NOT NULL) AS has_push,
+                 created_at, pin_locked_until`,
+      [userId, MAX_PIN_ATTEMPTS, LOCK_MINUTES]
     );
     if (rows.length === 0) {
-      return res.status(404).json({ error: 'Profile not found.' });
+      const { rowCount } = await pool.query('SELECT 1 FROM users WHERE id = $1', [userId]);
+      return rowCount
+        ? res.status(429).json({ error: LOCKED_MESSAGE })
+        : res.status(404).json({ error: 'Profile not found.' });
     }
     const row = rows[0];
     if (!verifyPin(pin, row.pin)) {
-      return res.status(401).json({ error: 'Incorrect PIN.' });
+      return row.pin_locked_until
+        ? res.status(429).json({ error: LOCKED_MESSAGE })
+        : res.status(401).json({ error: 'Incorrect PIN.' });
     }
+    await pool.query(
+      'UPDATE users SET pin_attempts = 0, pin_locked_until = NULL WHERE id = $1',
+      [userId]
+    );
 
     const user = {
       id: row.id,
