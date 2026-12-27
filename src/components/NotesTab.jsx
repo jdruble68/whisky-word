@@ -92,7 +92,7 @@ export default function NotesTab({ user, showToast }) {
         if (scope === 'group' && !updated.is_shared) {
           return prev.filter((n) => n.id !== note.id);
         }
-        return prev.map((n) => (n.id === note.id ? updated : n)));
+        return prev.map((n) => (n.id === note.id ? updated : n));
       });
       showToast(updated.is_shared ? 'Shared to Whiskey & the Word' : 'Moved to private');
     } catch (err) {
