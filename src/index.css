@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+:root {
+  --bg-deep: #121110;
+  --bg-card: #1f1b18;
+  --bg-card-elevated: #27221d;
+  --bg-input: #161412;
+  --amber: #d4943a;
+  --amber-bright: #e8b86d;
+  --amber-soft: rgba(212, 148, 58, 0.14);
+  --amber-border: rgba(216, 162, 86, 0.28);
+  --text-primary: #f2ece4;
+  --text-secondary: #aba094;
+  --text-muted: #766c62;
+  --border-subtle: rgba(255, 245, 232, 0.08);
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-serif: 'Lora', Georgia, 'Times New Roman', serif;
+  --font-display: 'Cormorant Garamond', Georgia, serif;
+}
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-deep);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.font-serif-verse {
+  font-family: var(--font-serif);
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.ambient-glow {
+  background: radial-gradient(ellipse at center, rgba(212, 148, 58, 0.13) 0%, rgba(18, 17, 16, 0) 70%);
+}
+
+.pt-safe {
+  padding-top: max(12px, env(safe-area-inset-top));
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+  width: 4px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background: rgba(212, 148, 58, 0.22);
+  border-radius: 4px;
+}
+
+input[type="time"] {
+  color-scheme: dark;
+}

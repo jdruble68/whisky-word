@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#29211A"/>
+      <stop offset="65%" stop-color="#171412"/>
+      <stop offset="100%" stop-color="#100E0D"/>
+    </radialGradient>
+    <linearGradient id="amberGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F0C77B"/>
+      <stop offset="50%" stop-color="#D4943A"/>
+      <stop offset="100%" stop-color="#A66724"/>
+    </linearGradient>
+    <linearGradient id="glassFill" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E8B86D" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#C87E2A" stop-opacity="0.72"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bgGlow)"/>
+  <rect x="28" y="28" width="456" height="456" rx="92" fill="none" stroke="url(#amberGrad)" stroke-opacity="0.22" stroke-width="3"/>
+
+  <!-- Subtle minimalist open book pages framing a warm amber glass mark -->
+  <g transform="translate(256, 266)">
+    <!-- Open book base -->
+    <path d="M-132,76 C-92,62 -44,64 0,88 C44,64 92,62 132,76 L132,96 C92,82 44,86 0,108 C-44,86 -92,82 -132,96 Z" fill="url(#amberGrad)" opacity="0.9"/>
+    <path d="M-118,52 C-78,38 -36,42 0,66 C36,42 78,38 118,52 L118,64 C78,52 36,56 0,78 C-36,56 -78,52 -118,64 Z" fill="url(#amberGrad)" opacity="0.5"/>
+
+    <!-- Minimalist lowball whiskey tumbler above the book -->
+    <path d="M-46,-96 L46,-96 L38,-2 C37,10 28,18 16,18 L-16,18 C-28,18 -37,10 -38,-2 Z" fill="none" stroke="url(#amberGrad)" stroke-width="8" stroke-linejoin="round"/>
+    <!-- Amber pour inside tumbler -->
+    <path d="M-38,-38 Q0,-46 38,-38 L34,-4 C33,5 25,11 16,11 L-16,11 C-25,11 -33,5 -34,-4 Z" fill="url(#glassFill)"/>
+    <!-- Tiny warm cross-spark above the glass -->
+    <line x1="0" y1="-152" x2="0" y2="-114" stroke="url(#amberGrad)" stroke-width="6" stroke-linecap="round"/>
+    <line x1="-14" y1="-138" x2="14" y2="-138" stroke="url(#amberGrad)" stroke-width="6" stroke-linecap="round"/>
+  </g>
+</svg>
