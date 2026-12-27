@@ -69,7 +69,8 @@ export default function MemorizeTab({ user, currentDay, onSelectDay, onVerseChan
   }, [verseScope, groupVerse?.id, personalVerse?.id]);
 
   async function searchAndSetVerse(refText) {
-    const cleanRef = refText.trim();
+    // Normalize en-dashes / em-dashes / minus signs so pasted refs like "Ephesians 4:22–24" work cleanly
+    const cleanRef = refText.trim().replace(/[–—−]/g, '-').replace(/\s+/g, ' ');
     if (!cleanRef) return;
     setLoadingVerse(true);
     setSearchError('');
