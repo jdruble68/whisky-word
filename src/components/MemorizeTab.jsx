@@ -2,20 +2,16 @@ import React, { useEffect, useState } from 'react';
 import { apiFetch } from '../api.js';
 import { PLAN_SCHEDULE, TOTAL_WEEK_REPS, toFirstLetterHints } from '../lib/schedule.js';
 
-const QUICK_REFS = [
-  'Proverbs 27:17',
-  'John 3:16',
-  'Psalm 23:1-3',
-  'Romans 8:28',
-  'Philippians 4:6-7',
-  'Joshua 1:9'
-];
-
 export default function MemorizeTab({ user, currentDay, onSelectDay, onVerseChange, showToast }) {
   const isAdmin = Boolean(user?.is_admin);
   const [verseScope, setVerseScope] = useState('group'); // 'group' | 'personal'
   const [groupVerse, setGroupVerse] = useState(null);
   const [personalVerse, setPersonalVerse] = useState(null);
+  const [quickItems, setQuickItems] = useState([]);
+  const [editingChips, setEditingChips] = useState(false);
+  const [newChipRef, setNewChipRef] = useState('');
+  const [history, setHistory] = useState([]);
+  const [showHistory, setShowHistory] = useState(false);
   const [progress, setProgress] = useState({}); // { day_number: completed_count }
   const [query, setQuery] = useState('');
   const [translation, setTranslation] = useState('web');
@@ -63,6 +59,19 @@ export default function MemorizeTab({ user, currentDay, onSelectDay, onVerseChan
     }
   }
 
+  async function loadQuickAndHistory(scope = verseScope) {
+    try {
+      const [qData, hData] = await Promise.all([
+        apiFetch(`/api/verses/quick?scope=${scope}`),
+        apiFetch(`/api/verses/history?scope=${scope}`)
+      ]);
+      setQuickItems(qData.items || []);
+      setHistory(hData.verses || []);
+    } catch {
+      // Keep current state if offline
+    }
+  }
+
   useEffect(() => {
     loadVerses();
   }, []);
@@ -70,7 +79,9 @@ export default function MemorizeTab({ user, currentDay, onSelectDay, onVerseChan
   useEffect(() => {
     setPeeking(false);
     setSearchError('');
+    setEditingChips(false);
     loadProgressForVerse(activeVerse);
+    loadQuickAndHistory(verseScope);
   }, [verseScope, groupVerse?.id, personalVerse?.id]);
 
   function openPasteModal(prefillRef = '', prefillTrans = translation, note = '') {
@@ -151,6 +162,68 @@ export default function MemorizeTab({ user, currentDay, onSelectDay, onVerseChan
       setPasteNote(err.message);
     } finally {
       setLoadingVerse(false);
+    }
+  }
+
+  async function handleAddChip(e) {
+    e.preventDefault();
+    const ref = newChipRef.trim();
+    if (!ref) return;
+    try {
+      const { item } = await apiFetch('/api/verses/quick', {
+        method: 'POST',
+        body: JSON.stringify({ reference: ref, scope: verseScope })
+      });
+      setQuickItems((prev) => [...prev, item]);
+      setNewChipRef('');
+      showToast(`Added ${item.reference}`);
+    } catch (err) {
+      showToast(err.message);
+    }
+  }
+
+  async function handleRemoveChip(chip) {
+    try {
+      await apiFetch(`/api/verses/quick/${chip.id}`, { method: 'DELETE' });
+      setQuickItems((prev) => prev.filter((item) => item.id !== chip.id));
+      showToast(`Removed ${chip.reference}`);
+    } catch (err) {
+      showToast(err.message);
+    }
+  }
+
+  async function handleActivateHistory(item) {
+    try {
+      const { verse } = await apiFetch(`/api/verses/${item.id}/activate`, {
+        method: 'PATCH'
+      });
+      if (verseScope === 'personal') {
+        setPersonalVerse(verse);
+      } else {
+        setGroupVerse(verse);
+        onVerseChange?.(verse);
+      }
+      loadQuickAndHistory(verseScope);
+      showToast(`Activated ${verse.reference}`);
+    } catch (err) {
+      showToast(err.message);
+    }
+  }
+
+  async function handleDeleteVerse(item) {
+    try {
+      await apiFetch(`/api/verses/${item.id}`, { method: 'DELETE' });
+      if (verseScope === 'personal' && personalVerse?.id === item.id) {
+        setPersonalVerse(null);
+      }
+      if (verseScope === 'group' && groupVerse?.id === item.id) {
+        setGroupVerse(null);
+        onVerseChange?.(null);
+      }
+      setHistory((prev) => prev.filter((v) => v.id !== item.id));
+      showToast(`Deleted ${item.reference}`);
+    } catch (err) {
+      showToast(err.message);
     }
   }
 
@@ -297,20 +370,68 @@ export default function MemorizeTab({ user, currentDay, onSelectDay, onVerseChan
             </button>
           </form>
 
-          <div className="flex flex-wrap gap-1.5 mt-2.5">
-            {QUICK_REFS.map((ref) => (
+          <div className="mt-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {quickItems.map((chip) => (
+                <div
+                  key={chip.id}
+                  className={`inline-flex items-center rounded-full border transition ${
+                    editingChips
+                      ? 'bg-[#D4943A]/10 border-[#D8A256]/35 text-[#E8B86D]'
+                      : 'bg-white/[0.04] border-white/10 text-[#ABA094] hover:border-[#D8A256]/40 hover:text-[#E8B86D]'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!editingChips) {
+                        setQuery(chip.reference);
+                        searchAndSetVerse(chip.reference);
+                      }
+                    }}
+                    className={`text-[11px] py-1 ${editingChips ? 'pl-2.5 pr-1 cursor-default' : 'px-2.5'}`}
+                  >
+                    {chip.reference}
+                  </button>
+                  {editingChips && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveChip(chip)}
+                      aria-label={`Remove ${chip.reference}`}
+                      className="pr-2 pl-0.5 text-[#E07A6A] hover:text-red-300 text-xs leading-none"
+                    >
+                      &times;
+                    </button>
+                  )}
+                </div>
+              ))}
+
               <button
-                key={ref}
                 type="button"
-                onClick={() => {
-                  setQuery(ref);
-                  searchAndSetVerse(ref);
-                }}
-                className="text-[11px] px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/10 text-[#ABA094] hover:border-[#D8A256]/40 hover:text-[#E8B86D] transition"
+                onClick={() => setEditingChips((v) => !v)}
+                className="text-[11px] px-2 py-1 rounded-full text-[#766C62] hover:text-[#E8B86D] transition"
               >
-                {ref}
+                {editingChips ? 'Done' : 'Edit'}
               </button>
-            ))}
+            </div>
+
+            {editingChips && (
+              <form onSubmit={handleAddChip} className="flex gap-1.5 mt-2">
+                <input
+                  type="text"
+                  value={newChipRef}
+                  onChange={(e) => setNewChipRef(e.target.value)}
+                  placeholder="Add quick-pick (e.g. Colossians 3:17)"
+                  className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-[#161412] border border-white/10 text-xs text-[#F2ECE4] placeholder-[#766C62] focus:outline-none focus:border-[#D8A256]/45"
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-[#D4943A]/20 border border-[#D8A256]/35 text-[#E8B86D]"
+                >
+                  + Add
+                </button>
+              </form>
+            )}
           </div>
 
           {searchError && (
@@ -510,6 +631,78 @@ export default function MemorizeTab({ user, currentDay, onSelectDay, onVerseChan
               ? 'Search above or tap + Paste to memorize a personal passage alongside the group verse.'
               : 'Use "My Verse" to study your own passage anytime.'}
           </p>
+        </div>
+      )}
+
+      {/* Past / Saved Verses History */}
+      {history.length > 0 && (
+        <div className="bg-[#1F1B18] border border-white/10 rounded-2xl p-4 shadow-lg">
+          <button
+            type="button"
+            onClick={() => setShowHistory((v) => !v)}
+            className="w-full flex items-center justify-between text-left"
+          >
+            <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#E8B86D]">
+              {verseScope === 'personal' ? 'My Verse History' : 'Group Verse History'} ({history.length})
+            </span>
+            <span className="text-xs text-[#766C62]">
+              {showHistory ? 'Hide' : 'Manage'}
+            </span>
+          </button>
+
+          {showHistory && (
+            <div className="space-y-2 mt-3">
+              {history.map((item) => (
+                <div
+                  key={item.id}
+                  className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#161412] border ${
+                    item.is_active ? 'border-[#D8A256]/35' : 'border-white/5'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-semibold text-[#F2ECE4] truncate">
+                        {item.reference}
+                      </span>
+                      <span className="text-[10px] text-[#766C62] uppercase font-semibold">
+                        {item.translation}
+                      </span>
+                      {item.is_active && (
+                        <span className="text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-[#D4943A]/15 text-[#E8B86D]">
+                          Active
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {canEditCurrentScope && (
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {!item.is_active && (
+                        <button
+                          type="button"
+                          onClick={() => handleActivateHistory(item)}
+                          className="text-[11px] px-2 py-1 rounded-lg bg-[#D4943A]/15 text-[#E8B86D] hover:bg-[#D4943A]/25"
+                        >
+                          Use
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteVerse(item)}
+                        className="p-1 rounded-lg text-[#766C62] hover:text-[#E07A6A] transition"
+                        title={`Delete ${item.reference}`}
+                        aria-label={`Delete ${item.reference}`}
+                      >
+                        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" className="w-3.5 h-3.5">
+                          <path d="M3 4h10M6 4V2.5h4V4M4.5 4l.6 9.5h5.8l.6-9.5" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

@@ -82,7 +82,35 @@ export async function initDatabase() {
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         UNIQUE (user_id, verse_id, day_number)
       );
+
+      CREATE TABLE IF NOT EXISTS quick_verses (
+        id SERIAL PRIMARY KEY,
+        reference TEXT NOT NULL,
+        owner_user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
     `);
+
+    // Seed initial group quick-pick chips if none exist yet
+    const quickRes = await client.query(
+      'SELECT id FROM quick_verses WHERE owner_user_id IS NULL LIMIT 1'
+    );
+    if (quickRes.rows.length === 0) {
+      const defaults = [
+        'Proverbs 27:17',
+        'John 3:16',
+        'Psalm 23:1-3',
+        'Romans 8:28',
+        'Philippians 4:6-7',
+        'Joshua 1:9'
+      ];
+      for (const ref of defaults) {
+        await client.query(
+          'INSERT INTO quick_verses (reference, owner_user_id) VALUES ($1, NULL)',
+          [ref]
+        );
+      }
+    }
 
     // Promote configured admin profile automatically
     if (DEFAULT_ADMIN_NAME) {

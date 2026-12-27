@@ -134,19 +134,176 @@ router.get('/active', requireAuth, async (req, res) => {
   }
 });
 
-// GET /api/verses/history — group verse history
-router.get('/history', requireAuth, async (_req, res) => {
+// GET /api/verses/history?scope=group|personal
+router.get('/history', requireAuth, async (req, res) => {
+  const scope = req.query.scope === 'personal' ? 'personal' : 'group';
   try {
-    const { rows } = await pool.query(
-      `SELECT id, reference, text, translation, week_start_date, owner_user_id, is_active
-       FROM verses
-       WHERE owner_user_id IS NULL
-       ORDER BY is_active DESC, id DESC
-       LIMIT 25`
-    );
+    const { rows } =
+      scope === 'personal'
+        ? await pool.query(
+            `SELECT id, reference, text, translation, week_start_date, owner_user_id, is_active
+             FROM verses
+             WHERE owner_user_id = $1
+             ORDER BY is_active DESC, id DESC
+             LIMIT 30`,
+            [req.userId]
+          )
+        : await pool.query(
+            `SELECT id, reference, text, translation, week_start_date, owner_user_id, is_active
+             FROM verses
+             WHERE owner_user_id IS NULL
+             ORDER BY is_active DESC, id DESC
+             LIMIT 30`
+          );
     res.json({ verses: rows });
   } catch {
     res.status(500).json({ error: 'Failed to load verse history' });
+  }
+});
+
+// PATCH /api/verses/:id/activate — re-activate a past verse (Admin for group, owner for personal)
+router.patch('/:id/activate', requireAuth, async (req, res) => {
+  const verseId = Number(req.params.id);
+  const client = await pool.connect();
+  try {
+    const existing = await client.query('SELECT * FROM verses WHERE id = $1', [verseId]);
+    if (existing.rows.length === 0) {
+      return res.status(404).json({ error: 'Verse not found' });
+    }
+    const verse = existing.rows[0];
+    const isPersonal = verse.owner_user_id !== null;
+
+    if (isPersonal && verse.owner_user_id !== req.userId) {
+      return res.status(403).json({ error: 'Not authorized' });
+    }
+    if (!isPersonal && !(await isUserAdmin(req.userId))) {
+      return res.status(403).json({ error: 'Only the admin can activate a group verse.' });
+    }
+
+    await client.query('BEGIN');
+    if (isPersonal) {
+      await client.query(
+        'UPDATE verses SET is_active = FALSE WHERE owner_user_id = $1 AND is_active = TRUE',
+        [req.userId]
+      );
+    } else {
+      await client.query(
+        'UPDATE verses SET is_active = FALSE WHERE owner_user_id IS NULL AND is_active = TRUE'
+      );
+    }
+    const { rows } = await client.query(
+      'UPDATE verses SET is_active = TRUE, week_start_date = CURRENT_DATE WHERE id = $1 RETURNING *',
+      [verseId]
+    );
+    await client.query('COMMIT');
+    res.json({ verse: rows[0] });
+  } catch {
+    await client.query('ROLLBACK');
+    res.status(500).json({ error: 'Failed to activate verse' });
+  } finally {
+    client.release();
+  }
+});
+
+// DELETE /api/verses/personal — clear the current user's personal verse
+router.delete('/personal', requireAuth, async (req, res) => {
+  try {
+    await pool.query(
+      'UPDATE verses SET is_active = FALSE WHERE owner_user_id = $1 AND is_active = TRUE',
+      [req.userId]
+    );
+    res.json({ cleared: true });
+  } catch {
+    res.status(500).json({ error: 'Failed to clear personal verse' });
+  }
+});
+
+// DELETE /api/verses/:id — permanently remove a verse (Admin for group, owner for personal)
+router.delete('/:id', requireAuth, async (req, res) => {
+  const verseId = Number(req.params.id);
+  if (!Number.isInteger(verseId) || verseId <= 0) {
+    return res.status(400).json({ error: 'Invalid verse ID' });
+  }
+  try {
+    const existing = await pool.query('SELECT owner_user_id FROM verses WHERE id = $1', [verseId]);
+    if (existing.rows.length === 0) {
+      return res.status(404).json({ error: 'Verse not found' });
+    }
+    const isPersonal = existing.rows[0].owner_user_id !== null;
+    if (isPersonal && existing.rows[0].owner_user_id !== req.userId) {
+      return res.status(403).json({ error: 'Not authorized' });
+    }
+    if (!isPersonal && !(await isUserAdmin(req.userId))) {
+      return res.status(403).json({ error: 'Only the admin can delete a group verse.' });
+    }
+    await pool.query('DELETE FROM verses WHERE id = $1', [verseId]);
+    res.json({ deleted: true });
+  } catch {
+    res.status(500).json({ error: 'Failed to delete verse' });
+  }
+});
+
+// GET /api/verses/quick?scope=group|personal
+router.get('/quick', requireAuth, async (req, res) => {
+  const scope = req.query.scope === 'personal' ? 'personal' : 'group';
+  try {
+    const { rows } =
+      scope === 'personal'
+        ? await pool.query(
+            'SELECT id, reference FROM quick_verses WHERE owner_user_id = $1 ORDER BY id ASC',
+            [req.userId]
+          )
+        : await pool.query(
+            'SELECT id, reference FROM quick_verses WHERE owner_user_id IS NULL ORDER BY id ASC'
+          );
+    res.json({ items: rows });
+  } catch {
+    res.status(500).json({ error: 'Failed to load quick-pick verses' });
+  }
+});
+
+// POST /api/verses/quick — add a quick-pick chip
+router.post('/quick', requireAuth, async (req, res) => {
+  const reference = String(req.body?.reference || '').trim().replace(/[–—−]/g, '-').replace(/\s+/g, ' ');
+  const scope = req.body?.scope === 'personal' ? 'personal' : 'group';
+
+  if (!reference || reference.length > 60) {
+    return res.status(400).json({ error: 'Enter a valid reference.' });
+  }
+  if (scope === 'group' && !(await isUserAdmin(req.userId))) {
+    return res.status(403).json({ error: 'Only the admin can edit group quick-picks.' });
+  }
+
+  try {
+    const { rows } = await pool.query(
+      'INSERT INTO quick_verses (reference, owner_user_id) VALUES ($1, $2) RETURNING id, reference',
+      [reference, scope === 'personal' ? req.userId : null]
+    );
+    res.status(201).json({ item: rows[0] });
+  } catch {
+    res.status(500).json({ error: 'Failed to add quick-pick verse' });
+  }
+});
+
+// DELETE /api/verses/quick/:id — remove a quick-pick chip
+router.delete('/quick/:id', requireAuth, async (req, res) => {
+  const chipId = Number(req.params.id);
+  try {
+    const existing = await pool.query('SELECT owner_user_id FROM quick_verses WHERE id = $1', [chipId]);
+    if (existing.rows.length === 0) {
+      return res.status(404).json({ error: 'Quick-pick not found' });
+    }
+    const isPersonal = existing.rows[0].owner_user_id !== null;
+    if (isPersonal && existing.rows[0].owner_user_id !== req.userId) {
+      return res.status(403).json({ error: 'Not authorized' });
+    }
+    if (!isPersonal && !(await isUserAdmin(req.userId))) {
+      return res.status(403).json({ error: 'Only the admin can remove group quick-picks.' });
+    }
+    await pool.query('DELETE FROM quick_verses WHERE id = $1', [chipId]);
+    res.json({ deleted: true });
+  } catch {
+    res.status(500).json({ error: 'Failed to remove quick-pick verse' });
   }
 });
 
@@ -206,19 +363,6 @@ router.post('/', requireAuth, async (req, res) => {
     res.status(500).json({ error: 'Failed to save verse' });
   } finally {
     client.release();
-  }
-});
-
-// DELETE /api/verses/personal — clear the current user's personal verse
-router.delete('/personal', requireAuth, async (req, res) => {
-  try {
-    await pool.query(
-      'UPDATE verses SET is_active = FALSE WHERE owner_user_id = $1 AND is_active = TRUE',
-      [req.userId]
-    );
-    res.json({ cleared: true });
-  } catch {
-    res.status(500).json({ error: 'Failed to clear personal verse' });
   }
 });
 
