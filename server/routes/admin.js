@@ -78,6 +78,25 @@ router.post('/users/:id/unlock', async (req, res) => {
   }
 });
 
+// PATCH /api/admin/users/:id/admin — promote or demote a member as admin
+router.patch('/users/:id/admin', async (req, res) => {
+  const targetId = Number(req.params.id);
+  const makeAdmin = Boolean(req.body?.is_admin);
+  if (targetId === req.userId && !makeAdmin) {
+    return res.status(400).json({ error: 'You cannot remove your own admin access.' });
+  }
+  try {
+    const { rows } = await pool.query(
+      'UPDATE users SET is_admin = $1 WHERE id = $2 RETURNING id, name, is_admin',
+      [makeAdmin, targetId]
+    );
+    if (rows.length === 0) return res.status(404).json({ error: 'Member not found' });
+    res.json({ user: rows[0] });
+  } catch {
+    res.status(500).json({ error: 'Failed to update admin role' });
+  }
+});
+
 // DELETE /api/admin/users/:id — remove a non-admin member
 router.delete('/users/:id', async (req, res) => {
   const targetId = Number(req.params.id);

@@ -78,6 +78,20 @@ export default function RemindersTab({ user, setUser, activeVerse, onLogout, sho
     }
   }
 
+  async function handleToggleAdmin(member) {
+    try {
+      const next = !member.is_admin;
+      await apiFetch(`/api/admin/users/${member.id}/admin`, {
+        method: 'PATCH',
+        body: JSON.stringify({ is_admin: next })
+      });
+      showToast(next ? `${member.name} is now an Admin` : `Removed Admin from ${member.name}`);
+      loadMembers();
+    } catch (err) {
+      showToast(err.message);
+    }
+  }
+
   async function handleDeleteMember(member) {
     try {
       await apiFetch(`/api/admin/users/${member.id}`, { method: 'DELETE' });
@@ -406,13 +420,22 @@ export default function RemindersTab({ user, setUser, activeVerse, onLogout, sho
                       Reset PIN
                     </button>
                     {m.id !== user.id && (
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteMember(m)}
-                        className="text-[#766C62] hover:text-[#E07A6A]"
-                      >
-                        Remove
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleAdmin(m)}
+                          className="text-[#E8B86D] hover:underline"
+                        >
+                          {m.is_admin ? 'Remove Admin' : 'Make Admin'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteMember(m)}
+                          className="text-[#766C62] hover:text-[#E07A6A]"
+                        >
+                          Remove
+                        </button>
+                      </>
                     )}
                   </div>
                 </div>
