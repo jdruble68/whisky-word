@@ -24,6 +24,19 @@ export default function MemorizeTab({ user, currentDay, onSelectDay, onVerseChan
   const [pasteTrans, setPasteTrans] = useState('ESV');
   const [pasteText, setPasteText] = useState('');
   const [pasteNote, setPasteNote] = useState('');
+  const [editingVerseId, setEditingVerseId] = useState(null);
+
+  function cleanCopiedVerseText(raw) {
+    return String(raw || '')
+      // Remove Blue Letter Bible UI copy junk like "Tools Unchecked Copy Box Eph 4:21"
+      .replace(/Tools\s+Unchecked\s+Copy\s+Box\s+(?:[1-3]\s*)?[A-Za-z]+\.?\s+\d+:\d+/gi, ' ')
+      .replace(/Tools\s+Checked\s+Copy\s+Box\s+(?:[1-3]\s*)?[A-Za-z]+\.?\s+\d+:\d+/gi, ' ')
+      // Remove [fn] footnote markers
+      .replace(/\[fn\]/gi, '')
+      // Collapse extra whitespace
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
 
   const activeVerse = verseScope === 'personal' ? personalVerse : groupVerse;
 
@@ -85,10 +98,21 @@ export default function MemorizeTab({ user, currentDay, onSelectDay, onVerseChan
   }, [verseScope, groupVerse?.id, personalVerse?.id]);
 
   function openPasteModal(prefillRef = '', prefillTrans = translation, note = '') {
+    setEditingVerseId(null);
     setPasteRef(prefillRef.trim());
     setPasteTrans(prefillTrans.toUpperCase());
     setPasteText('');
     setPasteNote(note);
+    setShowPasteModal(true);
+  }
+
+  function openEditActiveVerse() {
+    if (!activeVerse) return;
+    setEditingVerseId(activeVerse.id);
+    setPasteRef(activeVerse.reference);
+    setPasteTrans(activeVerse.translation || 'WEB');
+    setPasteText(activeVerse.text);
+    setPasteNote('Edit the verse text below — member check-in progress will be kept intact.');
     setShowPasteModal(true);
   }
 
@@ -156,8 +180,29 @@ export default function MemorizeTab({ user, currentDay, onSelectDay, onVerseChan
     if (!pasteRef.trim() || !pasteText.trim()) return;
     setLoadingVerse(true);
     try {
-      await saveVerseObject(pasteRef, pasteText, pasteTrans);
+      const cleaned = cleanCopiedVerseText(pasteText);
+      if (editingVerseId) {
+        const { verse: updated } = await apiFetch(`/api/verses/${editingVerseId}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            reference: pasteRef.trim(),
+            text: cleaned,
+            translation: (pasteTrans || 'WEB').toUpperCase()
+          })
+        });
+        if (verseScope === 'personal') {
+          setPersonalVerse(updated);
+        } else {
+          setGroupVerse(updated);
+          onVerseChange?.(updated);
+        }
+        setHistory((prev) => prev.map((v) => (v.id === updated.id ? updated : v)));
+        showToast('Verse updated');
+      } else {
+        await saveVerseObject(pasteRef, cleaned, pasteTrans);
+      }
       setShowPasteModal(false);
+      setEditingVerseId(null);
     } catch (err) {
       setPasteNote(err.message);
     } finally {
@@ -458,15 +503,26 @@ export default function MemorizeTab({ user, currentDay, onSelectDay, onVerseChan
                   </span>
                 </div>
               </div>
-              {verseScope === 'personal' && (
-                <button
-                  type="button"
-                  onClick={handleClearPersonal}
-                  className="text-[11px] text-[#766C62] hover:text-[#E07A6A] transition shrink-0"
-                >
-                  Clear
-                </button>
-              )}
+              <div className="flex items-center gap-2 shrink-0">
+                {canEditCurrentScope && (
+                  <button
+                    type="button"
+                    onClick={openEditActiveVerse}
+                    className="text-[11px] font-medium text-[#E8B86D] hover:underline transition"
+                  >
+                    Edit
+                  </button>
+                )}
+                {verseScope === 'personal' && (
+                  <button
+                    type="button"
+                    onClick={handleClearPersonal}
+                    className="text-[11px] text-[#766C62] hover:text-[#E07A6A] transition"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="grid grid-cols-3 gap-1 bg-[#161412] p-1 rounded-xl border border-white/10 mb-4">
@@ -717,7 +773,7 @@ export default function MemorizeTab({ user, currentDay, onSelectDay, onVerseChan
           <div className="w-full max-w-md bg-[#1F1B18] border border-[#D8A256]/35 rounded-2xl p-4 shadow-2xl">
             <div className="flex items-center justify-between mb-3">
               <h3 className="font-display text-2xl font-semibold text-[#E8B86D]">
-                Paste {verseScope === 'group' ? 'Group' : 'Personal'} Verse
+                {editingVerseId ? 'Edit' : 'Paste'} {verseScope === 'group' ? 'Group' : 'Personal'} Verse
               </h3>
               <button
                 type="button"
@@ -763,6 +819,19 @@ export default function MemorizeTab({ user, currentDay, onSelectDay, onVerseChan
                 className="w-full px-3 py-2 rounded-xl bg-[#161412] border border-white/10 text-sm text-[#F2ECE4] placeholder-[#766C62] focus:outline-none focus:border-[#D8A256]/45"
               />
 
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPasteText((prev) => cleanCopiedVerseText(prev));
+                    showToast('Cleaned footnote & copy tags');
+                  }}
+                  className="text-[11px] text-[#E8B86D] hover:underline"
+                >
+                  Clean Blue Letter Bible tags
+                </button>
+              </div>
+
               <div className="flex gap-2">
                 <button
                   type="button"
@@ -776,7 +845,7 @@ export default function MemorizeTab({ user, currentDay, onSelectDay, onVerseChan
                   disabled={loadingVerse}
                   className="flex-1 py-2.5 rounded-xl text-xs font-semibold text-[#16120E] bg-gradient-to-br from-[#E2A852] to-[#C68029] disabled:opacity-60"
                 >
-                  {loadingVerse ? 'Saving...' : verseScope === 'group' ? 'Assign Verse' : 'Save Verse'}
+                  {loadingVerse ? 'Saving...' : editingVerseId ? 'Save Changes' : verseScope === 'group' ? 'Assign Verse' : 'Save Verse'}
                 </button>
               </div>
             </form>

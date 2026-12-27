@@ -161,6 +161,47 @@ router.get('/history', requireAuth, async (req, res) => {
   }
 });
 
+// PATCH /api/verses/:id — edit an existing verse in place (keeps everyone's progress intact!)
+router.patch('/:id', requireAuth, async (req, res) => {
+  const verseId = Number(req.params.id);
+  if (!Number.isInteger(verseId) || verseId <= 0) {
+    return res.status(400).json({ error: 'Invalid verse ID' });
+  }
+
+  const reference = String(req.body?.reference || '').trim();
+  const text = String(req.body?.text || '').replace(/\s+/g, ' ').trim();
+  const translation = String(req.body?.translation || '').trim().toUpperCase();
+
+  if (!reference || !text) {
+    return res.status(400).json({ error: 'Reference and text are required.' });
+  }
+
+  try {
+    const existing = await pool.query('SELECT owner_user_id FROM verses WHERE id = $1', [verseId]);
+    if (existing.rows.length === 0) {
+      return res.status(404).json({ error: 'Verse not found' });
+    }
+    const isPersonal = existing.rows[0].owner_user_id !== null;
+    if (isPersonal && existing.rows[0].owner_user_id !== req.userId) {
+      return res.status(403).json({ error: 'Not authorized' });
+    }
+    if (!isPersonal && !(await isUserAdmin(req.userId))) {
+      return res.status(403).json({ error: 'Only the admin can edit the group verse.' });
+    }
+
+    const { rows } = await pool.query(
+      `UPDATE verses
+       SET reference = $1, text = $2, translation = COALESCE(NULLIF($3, ''), translation)
+       WHERE id = $4
+       RETURNING id, reference, text, translation, week_start_date, owner_user_id, is_active`,
+      [reference, text, translation, verseId]
+    );
+    res.json({ verse: rows[0] });
+  } catch {
+    res.status(500).json({ error: 'Failed to update verse' });
+  }
+});
+
 // PATCH /api/verses/:id/activate — re-activate a past verse (Admin for group, owner for personal)
 router.patch('/:id/activate', requireAuth, async (req, res) => {
   const verseId = Number(req.params.id);
