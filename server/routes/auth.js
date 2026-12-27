@@ -4,6 +4,14 @@ import { hashPin, verifyPin, signToken, requireAuth } from '../auth.js';
 
 const router = Router();
 
+const MAX_PIN_ATTEMPTS = 5;
+const LOCK_MINUTES = 15;
+const LOCKED_MESSAGE = `Too many wrong PINs. Try again in ${LOCK_MINUTES} minutes.`;
+
+function isConfiguredAdminName(name) {
+  return Boolean(DEFAULT_ADMIN_NAME && name.trim().toLowerCase() === DEFAULT_ADMIN_NAME.toLowerCase());
+}
+
 // Public list of group member names (never exposes PIN hash or push tokens)
 router.get('/users', async (_req, res) => {
   try {
@@ -15,10 +23,6 @@ router.get('/users', async (_req, res) => {
     res.status(500).json({ error: 'Failed to load profiles' });
   }
 });
-
-function isConfiguredAdminName(name) {
-  return Boolean(DEFAULT_ADMIN_NAME && name.trim().toLowerCase() === DEFAULT_ADMIN_NAME.toLowerCase());
-}
 
 // Create a new profile with a 4-digit PIN
 router.post('/auth/register', async (req, res) => {
@@ -52,7 +56,7 @@ router.post('/auth/register', async (req, res) => {
   }
 });
 
-// Log in with existing profile + 4-digit PIN
+// Log in with existing profile + 4-digit PIN (rate-limited: 5 attempts -> 15 min lock)
 router.post('/auth/login', async (req, res) => {
   const userId = Number(req.body?.userId);
   const pin = String(req.body?.pin || '').trim();
@@ -62,25 +66,41 @@ router.post('/auth/login', async (req, res) => {
   }
 
   try {
+    // Count the attempt before checking the PIN, in one statement, so parallel
+    // guesses cannot slip past the limit. An expired lock starts a fresh count.
     const { rows } = await pool.query(
-      `SELECT id, name, pin, is_admin, reminder_times, (push_subscription IS NOT NULL) AS has_push, created_at
-       FROM users
-       WHERE id = $1`,
-      [userId]
+      `UPDATE users SET
+         pin_attempts = CASE WHEN pin_locked_until IS NULL THEN pin_attempts + 1 ELSE 1 END,
+         pin_locked_until = CASE
+           WHEN pin_locked_until IS NULL AND pin_attempts + 1 >= $2
+           THEN NOW() + make_interval(mins => $3)
+         END
+       WHERE id = $1 AND (pin_locked_until IS NULL OR pin_locked_until <= NOW())
+       RETURNING id, name, pin, is_admin, reminder_times, (push_subscription IS NOT NULL) AS has_push,
+                 created_at, pin_locked_until`,
+      [userId, MAX_PIN_ATTEMPTS, LOCK_MINUTES]
     );
     if (rows.length === 0) {
-      return res.status(404).json({ error: 'Profile not found.' });
+      const { rowCount } = await pool.query('SELECT 1 FROM users WHERE id = $1', [userId]);
+      return rowCount
+        ? res.status(429).json({ error: LOCKED_MESSAGE })
+        : res.status(404).json({ error: 'Profile not found.' });
     }
     const row = rows[0];
     if (!verifyPin(pin, row.pin)) {
-      return res.status(401).json({ error: 'Incorrect PIN.' });
+      return row.pin_locked_until
+        ? res.status(429).json({ error: LOCKED_MESSAGE })
+        : res.status(401).json({ error: 'Incorrect PIN.' });
     }
 
     let isAdmin = Boolean(row.is_admin);
-    if (!isAdmin && isConfiguredAdminName(row.name)) {
-      await pool.query('UPDATE users SET is_admin = TRUE WHERE id = $1', [row.id]);
-      isAdmin = true;
-    }
+    const shouldPromote = !isAdmin && isConfiguredAdminName(row.name);
+    if (shouldPromote) isAdmin = true;
+
+    await pool.query(
+      'UPDATE users SET pin_attempts = 0, pin_locked_until = NULL, is_admin = $2 WHERE id = $1',
+      [userId, isAdmin]
+    );
 
     const user = {
       id: row.id,
