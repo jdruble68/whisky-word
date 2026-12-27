@@ -26,11 +26,67 @@ export default function RemindersTab({ user, setUser, activeVerse, onLogout, sho
   const [hasPush, setHasPush] = useState(Boolean(user.has_push));
   const [busyPush, setBusyPush] = useState(false);
 
+  // Admin members panel state
+  const [members, setMembers] = useState([]);
+  const [resetPinTarget, setResetPinTarget] = useState(null);
+  const [newMemberPin, setNewMemberPin] = useState('');
+
+  async function loadMembers() {
+    if (!user.is_admin) return;
+    try {
+      const data = await apiFetch('/api/admin/users');
+      setMembers(data.users || []);
+    } catch {
+      // Non-blocking
+    }
+  }
+
   useEffect(() => {
     apiFetch('/api/reminders/vapid-public-key')
       .then((data) => setVapid(data))
       .catch(() => {});
-  }, []);
+    loadMembers();
+  }, [user.is_admin]);
+
+  async function handleUnlockMember(member) {
+    try {
+      await apiFetch(`/api/admin/users/${member.id}/unlock`, { method: 'POST' });
+      showToast(`Unlocked ${member.name}`);
+      loadMembers();
+    } catch (err) {
+      showToast(err.message);
+    }
+  }
+
+  async function handleResetMemberPin(e) {
+    e.preventDefault();
+    if (!resetPinTarget || !/^\d{4}$/.test(newMemberPin)) {
+      showToast('Enter a 4-digit PIN');
+      return;
+    }
+    try {
+      await apiFetch(`/api/admin/users/${resetPinTarget.id}/reset-pin`, {
+        method: 'POST',
+        body: JSON.stringify({ pin: newMemberPin })
+      });
+      showToast(`PIN reset for ${resetPinTarget.name}`);
+      setResetPinTarget(null);
+      setNewMemberPin('');
+      loadMembers();
+    } catch (err) {
+      showToast(err.message);
+    }
+  }
+
+  async function handleDeleteMember(member) {
+    try {
+      await apiFetch(`/api/admin/users/${member.id}`, { method: 'DELETE' });
+      showToast(`Removed ${member.name}`);
+      loadMembers();
+    } catch (err) {
+      showToast(err.message);
+    }
+  }
 
   useEffect(() => {
     if (user.reminder_times) {
@@ -259,27 +315,144 @@ export default function RemindersTab({ user, setUser, activeVerse, onLogout, sho
         </div>
       </div>
 
-      {/* Profile / Sign out */}
-      <div className="bg-[#1F1B18] border border-white/10 rounded-2xl p-4 flex items-center justify-between">
-        <div>
-          <p className="text-xs text-[#766C62]">Signed in as</p>
-          <div className="flex items-center gap-2">
-            <p className="text-sm font-semibold text-[#F2ECE4]">{user.name}</p>
-            {user.is_admin && (
+      {/* Account Info */}
+      <div className="bg-[#1F1B18] border border-white/10 rounded-2xl p-4 space-y-3 shadow-lg">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#E8B86D]">
+              Account Info
+            </p>
+            <div className="flex items-center gap-2 mt-1">
+              <p className="text-sm font-semibold text-[#F2ECE4]">{user.name}</p>
               <span className="text-[10px] font-semibold uppercase tracking-wider text-[#E8B86D] bg-[#D4943A]/15 border border-[#D8A256]/30 px-1.5 py-0.5 rounded-full">
-                Admin
+                {user.is_admin ? 'Admin' : 'Member'}
               </span>
+            </div>
+            {user.created_at && (
+              <p className="text-[11px] text-[#766C62] mt-0.5">
+                Joined {new Date(user.created_at).toLocaleDateString()}
+              </p>
             )}
           </div>
+          <button
+            type="button"
+            onClick={onLogout}
+            className="px-3.5 py-1.5 rounded-xl text-xs font-medium border border-white/15 text-[#ABA094] hover:border-[#D8A256]/40 hover:text-[#E8B86D]"
+          >
+            Switch Profile
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={onLogout}
-          className="px-3.5 py-1.5 rounded-xl text-xs font-medium border border-white/15 text-[#ABA094] hover:border-[#D8A256]/40 hover:text-[#E8B86D]"
-        >
-          Switch Profile
-        </button>
       </div>
+
+      {/* Admin: Group Members Overview */}
+      {user.is_admin && (
+        <div className="bg-[#1F1B18] border border-[#D8A256]/25 rounded-2xl p-4 shadow-lg">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#E8B86D]">
+              Group Members ({members.length})
+            </span>
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#E8B86D] bg-[#D4943A]/15 border border-[#D8A256]/30 px-1.5 py-0.5 rounded-full">
+              Admin
+            </span>
+          </div>
+
+          <div className="space-y-2">
+            {members.map((m) => (
+              <div
+                key={m.id}
+                className="px-3 py-2.5 rounded-xl bg-[#161412] border border-white/5 space-y-1.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-sm font-semibold text-[#F2ECE4] truncate">{m.name}</span>
+                    {m.is_admin && (
+                      <span className="text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-[#D4943A]/15 text-[#E8B86D]">
+                        Admin
+                      </span>
+                    )}
+                    {m.is_locked && (
+                      <span className="text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-[#E07A6A]/20 text-[#E07A6A]">
+                        Locked
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-[11px] text-[#ABA094] shrink-0">
+                    Day {m.reminder_times?.current_day || 1}/7
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 text-[11px] text-[#766C62]">
+                  <span>
+                    Joined {new Date(m.created_at).toLocaleDateString()} · {m.has_push ? 'Push ON' : 'Push off'}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    {m.is_locked && (
+                      <button
+                        type="button"
+                        onClick={() => handleUnlockMember(m)}
+                        className="text-[#E8B86D] hover:underline"
+                      >
+                        Unlock
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setResetPinTarget(m);
+                        setNewMemberPin('');
+                      }}
+                      className="text-[#ABA094] hover:text-[#E8B86D]"
+                    >
+                      Reset PIN
+                    </button>
+                    {m.id !== user.id && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteMember(m)}
+                        className="text-[#766C62] hover:text-[#E07A6A]"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {resetPinTarget && (
+            <form onSubmit={handleResetMemberPin} className="mt-3 pt-3 border-t border-white/10 space-y-2">
+              <p className="text-xs text-[#ABA094]">
+                Set a new 4-digit PIN for <strong className="text-[#F2ECE4]">{resetPinTarget.name}</strong>:
+              </p>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={newMemberPin}
+                  onChange={(e) => setNewMemberPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  placeholder="1234"
+                  className="w-28 px-3 py-1.5 rounded-lg bg-[#121110] border border-white/10 text-sm text-center tracking-[0.35em] text-[#F2ECE4]"
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold text-[#16120E] bg-gradient-to-br from-[#E2A852] to-[#C68029]"
+                >
+                  Save PIN
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setResetPinTarget(null)}
+                  className="px-2.5 py-1.5 rounded-lg text-xs text-[#766C62]"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      )}
     </div>
   );
 }
