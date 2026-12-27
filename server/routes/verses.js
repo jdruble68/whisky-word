@@ -18,6 +18,88 @@ async function isUserAdmin(userId) {
   return false;
 }
 
+// GET /api/verses/lookup?q=Ephesians+4:22-24&translation=web|kjv|esv
+router.get('/lookup', requireAuth, async (req, res) => {
+  const rawQuery = String(req.query.q || '').trim().replace(/[–—−]/g, '-').replace(/\s+/g, ' ');
+  const translation = String(req.query.translation || 'web').trim().toLowerCase();
+
+  if (!rawQuery) {
+    return res.status(400).json({ error: 'Please enter a Bible reference.' });
+  }
+
+  // Optional live ESV lookup via Crossway API when ESV_API_KEY is configured
+  if (translation === 'esv') {
+    const esvKey = process.env.ESV_API_KEY;
+    if (!esvKey) {
+      return res.status(501).json({
+        needsPaste: true,
+        error: 'No ESV_API_KEY configured yet. Paste the ESV text below — or add a free key from api.esv.org in Railway.'
+      });
+    }
+
+    try {
+      const params = new URLSearchParams({
+        q: rawQuery,
+        'include-passage-references': 'false',
+        'include-verse-numbers': 'false',
+        'include-first-verse-numbers': 'false',
+        'include-footnotes': 'false',
+        'include-headings': 'false',
+        'include-short-copyright': 'false'
+      });
+      const response = await fetch(`https://api.esv.org/v3/passage/text/?${params.toString()}`, {
+        headers: { Authorization: `Token ${esvKey}` }
+      });
+      if (!response.ok) {
+        return res.status(502).json({ error: 'Could not fetch from ESV API. Check your key or reference.' });
+      }
+      const data = await response.json();
+      const text = (data.passages?.[0] || '').replace(/\s+/g, ' ').trim();
+      if (!text) {
+        return res.status(404).json({ error: 'Passage not found in ESV.' });
+      }
+      return res.json({
+        reference: data.canonical || rawQuery,
+        text,
+        translation: 'ESV'
+      });
+    } catch {
+      return res.status(502).json({ error: 'Failed to reach ESV API.' });
+    }
+  }
+
+  // Copyrighted translations without a free open API
+  if (translation === 'nkjv' || translation === 'nasb') {
+    return res.status(501).json({
+      needsPaste: true,
+      error: `${translation.toUpperCase()} requires a publisher license for auto-fetch. Paste the text directly from Blue Letter Bible or Bible Gateway.`
+    });
+  }
+
+  // Free public-domain lookup via bible-api.com (WEB, KJV)
+  try {
+    const apiTrans = translation === 'kjv' ? 'kjv' : 'web';
+    const response = await fetch(
+      `https://bible-api.com/${encodeURIComponent(rawQuery)}?translation=${apiTrans}`
+    );
+    if (!response.ok) {
+      return res.status(404).json({ error: 'Passage not found. Try e.g. "Ephesians 4:22-24".' });
+    }
+    const data = await response.json();
+    const text = (data.text || '').replace(/\s+/g, ' ').trim();
+    if (!text) {
+      return res.status(404).json({ error: 'No verse text returned for that reference.' });
+    }
+    return res.json({
+      reference: data.reference || rawQuery,
+      text,
+      translation: apiTrans.toUpperCase()
+    });
+  } catch {
+    return res.status(502).json({ error: 'Could not reach bible-api.com.' });
+  }
+});
+
 // GET /api/verses/active — returns active Group verse and the user's Personal verse (if set)
 router.get('/active', requireAuth, async (req, res) => {
   try {

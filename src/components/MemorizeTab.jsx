@@ -23,6 +23,11 @@ export default function MemorizeTab({ user, currentDay, onSelectDay, onVerseChan
   const [searchError, setSearchError] = useState('');
   const [mode, setMode] = useState('full'); // 'full' | 'first-letter' | 'hidden'
   const [peeking, setPeeking] = useState(false);
+  const [showPasteModal, setShowPasteModal] = useState(false);
+  const [pasteRef, setPasteRef] = useState('');
+  const [pasteTrans, setPasteTrans] = useState('ESV');
+  const [pasteText, setPasteText] = useState('');
+  const [pasteNote, setPasteNote] = useState('');
 
   const activeVerse = verseScope === 'personal' ? personalVerse : groupVerse;
 
@@ -68,46 +73,82 @@ export default function MemorizeTab({ user, currentDay, onSelectDay, onVerseChan
     loadProgressForVerse(activeVerse);
   }, [verseScope, groupVerse?.id, personalVerse?.id]);
 
+  function openPasteModal(prefillRef = '', prefillTrans = translation, note = '') {
+    setPasteRef(prefillRef.trim());
+    setPasteTrans(prefillTrans.toUpperCase());
+    setPasteText('');
+    setPasteNote(note);
+    setShowPasteModal(true);
+  }
+
+  async function saveVerseObject(reference, text, transLabel) {
+    const cleanedText = text.replace(/\s+/g, ' ').trim();
+    const saved = await apiFetch('/api/verses', {
+      method: 'POST',
+      body: JSON.stringify({
+        reference: reference.trim(),
+        text: cleanedText,
+        translation: (transLabel || 'ESV').toUpperCase(),
+        scope: verseScope
+      })
+    });
+
+    if (verseScope === 'personal') {
+      setPersonalVerse(saved.verse);
+      showToast(`My Verse set to ${saved.verse.reference}`);
+    } else {
+      setGroupVerse(saved.verse);
+      onVerseChange?.(saved.verse);
+      showToast(`Group verse assigned: ${saved.verse.reference}`);
+    }
+
+    setProgress({});
+    setPeeking(false);
+    setQuery('');
+  }
+
   async function searchAndSetVerse(refText) {
     // Normalize en-dashes / em-dashes / minus signs so pasted refs like "Ephesians 4:22–24" work cleanly
     const cleanRef = refText.trim().replace(/[–—−]/g, '-').replace(/\s+/g, ' ');
     if (!cleanRef) return;
+
+    // NKJV and NASB don't have free open APIs — open quick paste modal pre-filled
+    if (translation === 'nkjv' || translation === 'nasb') {
+      openPasteModal(
+        cleanRef,
+        translation.toUpperCase(),
+        `${translation.toUpperCase()} isn't available via a free open API. Paste the passage from Blue Letter Bible or Bible Gateway below.`
+      );
+      return;
+    }
+
     setLoadingVerse(true);
     setSearchError('');
 
     try {
-      const res = await fetch(
-        `https://bible-api.com/${encodeURIComponent(cleanRef)}?translation=${encodeURIComponent(translation)}`
-      );
-      if (!res.ok) throw new Error('Passage not found. Try e.g. "Romans 8:28".');
-      const data = await res.json();
-      if (!data.text) throw new Error('No verse text returned.');
-
-      const cleanedText = data.text.replace(/\s+/g, ' ').trim();
-      const saved = await apiFetch('/api/verses', {
-        method: 'POST',
-        body: JSON.stringify({
-          reference: data.reference || cleanRef,
-          text: cleanedText,
-          translation: (data.translation_id || translation).toUpperCase(),
-          scope: verseScope
-        })
-      });
-
-      if (verseScope === 'personal') {
-        setPersonalVerse(saved.verse);
-        showToast(`My Verse set to ${saved.verse.reference}`);
-      } else {
-        setGroupVerse(saved.verse);
-        onVerseChange?.(saved.verse);
-        showToast(`Group verse assigned: ${saved.verse.reference}`);
-      }
-
-      setProgress({});
-      setPeeking(false);
-      setQuery('');
+      const params = new URLSearchParams({ q: cleanRef, translation });
+      const data = await apiFetch(`/api/verses/lookup?${params.toString()}`);
+      await saveVerseObject(data.reference || cleanRef, data.text, data.translation || translation);
     } catch (err) {
-      setSearchError(err.message || 'Could not reach bible-api.com');
+      if (err.status === 501) {
+        openPasteModal(cleanRef, translation.toUpperCase(), err.message);
+      } else {
+        setSearchError(err.message || 'Could not look up that passage.');
+      }
+    } finally {
+      setLoadingVerse(false);
+    }
+  }
+
+  async function handlePasteSubmit(e) {
+    e.preventDefault();
+    if (!pasteRef.trim() || !pasteText.trim()) return;
+    setLoadingVerse(true);
+    try {
+      await saveVerseObject(pasteRef, pasteText, pasteTrans);
+      setShowPasteModal(false);
+    } catch (err) {
+      setPasteNote(err.message);
     } finally {
       setLoadingVerse(false);
     }
@@ -200,17 +241,26 @@ export default function MemorizeTab({ user, currentDay, onSelectDay, onVerseChan
       {/* Search & Set Verse (Admin for Group, Everyone for Personal) */}
       {canEditCurrentScope && (
         <div className="bg-[#1F1B18] border border-white/10 rounded-2xl p-4 shadow-lg">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#E8B86D]">
               {verseScope === 'personal'
                 ? 'Choose Your Personal Verse'
                 : 'Assign Group Verse of the Week'}
             </span>
-            {verseScope === 'group' && isAdmin && (
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-[#E8B86D] bg-[#D4943A]/15 border border-[#D8A256]/30 px-1.5 py-0.5 rounded-full">
-                Admin
-              </span>
-            )}
+            <div className="flex items-center gap-2">
+              {verseScope === 'group' && isAdmin && (
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#E8B86D] bg-[#D4943A]/15 border border-[#D8A256]/30 px-1.5 py-0.5 rounded-full">
+                  Admin
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => openPasteModal(query, translation.toUpperCase(), '')}
+                className="text-[11px] font-medium text-[#E8B86D] hover:underline"
+              >
+                + Paste
+              </button>
+            </div>
           </div>
 
           <form
@@ -234,8 +284,9 @@ export default function MemorizeTab({ user, currentDay, onSelectDay, onVerseChan
             >
               <option value="web">WEB</option>
               <option value="kjv">KJV</option>
-              <option value="asv">ASV</option>
-              <option value="bbe">BBE</option>
+              <option value="esv">ESV</option>
+              <option value="nkjv">NKJV</option>
+              <option value="nasb">NASB</option>
             </select>
             <button
               type="submit"
@@ -456,9 +507,87 @@ export default function MemorizeTab({ user, currentDay, onSelectDay, onVerseChan
           </p>
           <p className="text-xs text-[#766C62] mt-1">
             {verseScope === 'personal'
-              ? 'Search above to memorize a personal passage alongside the group verse.'
+              ? 'Search above or tap + Paste to memorize a personal passage alongside the group verse.'
               : 'Use "My Verse" to study your own passage anytime.'}
           </p>
+        </div>
+      )}
+
+      {/* Quick Paste Modal (for NKJV, NASB, ESV, or any custom translation) */}
+      {showPasteModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowPasteModal(false);
+          }}
+        >
+          <div className="w-full max-w-md bg-[#1F1B18] border border-[#D8A256]/35 rounded-2xl p-4 shadow-2xl">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="font-display text-2xl font-semibold text-[#E8B86D]">
+                Paste {verseScope === 'group' ? 'Group' : 'Personal'} Verse
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowPasteModal(false)}
+                className="text-[#8F8478] hover:text-[#F2ECE4] text-xl leading-none px-1"
+              >
+                &times;
+              </button>
+            </div>
+
+            {pasteNote && (
+              <p className="text-xs text-[#ABA094] bg-[#D4943A]/10 border border-[#D8A256]/25 rounded-xl px-3 py-2 mb-3">
+                {pasteNote}
+              </p>
+            )}
+
+            <form onSubmit={handlePasteSubmit} className="space-y-3">
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={pasteRef}
+                  onChange={(e) => setPasteRef(e.target.value)}
+                  placeholder="e.g. Ephesians 4:22-24"
+                  required
+                  className="flex-1 px-3 py-2 rounded-xl bg-[#161412] border border-white/10 text-sm text-[#F2ECE4] placeholder-[#766C62] focus:outline-none focus:border-[#D8A256]/45"
+                />
+                <input
+                  type="text"
+                  value={pasteTrans}
+                  onChange={(e) => setPasteTrans(e.target.value.toUpperCase())}
+                  placeholder="NKJV"
+                  maxLength={10}
+                  className="w-20 px-2.5 py-2 rounded-xl bg-[#161412] border border-white/10 text-sm font-semibold text-center text-[#E8B86D] focus:outline-none focus:border-[#D8A256]/45"
+                />
+              </div>
+
+              <textarea
+                rows={4}
+                value={pasteText}
+                onChange={(e) => setPasteText(e.target.value)}
+                placeholder="Paste the verse text from Blue Letter Bible or Bible Gateway..."
+                required
+                className="w-full px-3 py-2 rounded-xl bg-[#161412] border border-white/10 text-sm text-[#F2ECE4] placeholder-[#766C62] focus:outline-none focus:border-[#D8A256]/45"
+              />
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowPasteModal(false)}
+                  className="flex-1 py-2.5 rounded-xl text-xs font-medium border border-white/15 text-[#ABA094]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={loadingVerse}
+                  className="flex-1 py-2.5 rounded-xl text-xs font-semibold text-[#16120E] bg-gradient-to-br from-[#E2A852] to-[#C68029] disabled:opacity-60"
+                >
+                  {loadingVerse ? 'Saving...' : verseScope === 'group' ? 'Assign Verse' : 'Save Verse'}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>
