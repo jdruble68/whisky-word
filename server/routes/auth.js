@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { pool, DEFAULT_REMINDER_TIMES } from '../db.js';
+import { pool, DEFAULT_REMINDER_TIMES, DEFAULT_ADMIN_NAME } from '../db.js';
 import { hashPin, verifyPin, signToken, requireAuth } from '../auth.js';
 
 const router = Router();
@@ -16,6 +16,10 @@ router.get('/users', async (_req, res) => {
   }
 });
 
+function isConfiguredAdminName(name) {
+  return Boolean(DEFAULT_ADMIN_NAME && name.trim().toLowerCase() === DEFAULT_ADMIN_NAME.toLowerCase());
+}
+
 // Create a new profile with a 4-digit PIN
 router.post('/auth/register', async (req, res) => {
   const name = String(req.body?.name || '').trim();
@@ -30,11 +34,12 @@ router.post('/auth/register', async (req, res) => {
 
   try {
     const pinHash = hashPin(pin);
+    const isAdmin = isConfiguredAdminName(name);
     const { rows } = await pool.query(
-      `INSERT INTO users (name, pin, reminder_times)
-       VALUES ($1, $2, $3::jsonb)
-       RETURNING id, name, reminder_times, (push_subscription IS NOT NULL) AS has_push, created_at`,
-      [name, pinHash, JSON.stringify(DEFAULT_REMINDER_TIMES)]
+      `INSERT INTO users (name, pin, is_admin, reminder_times)
+       VALUES ($1, $2, $3, $4::jsonb)
+       RETURNING id, name, is_admin, reminder_times, (push_subscription IS NOT NULL) AS has_push, created_at`,
+      [name, pinHash, isAdmin, JSON.stringify(DEFAULT_REMINDER_TIMES)]
     );
     const user = rows[0];
     const token = signToken(user.id, user.name);
@@ -58,7 +63,7 @@ router.post('/auth/login', async (req, res) => {
 
   try {
     const { rows } = await pool.query(
-      `SELECT id, name, pin, reminder_times, (push_subscription IS NOT NULL) AS has_push, created_at
+      `SELECT id, name, pin, is_admin, reminder_times, (push_subscription IS NOT NULL) AS has_push, created_at
        FROM users
        WHERE id = $1`,
       [userId]
@@ -71,9 +76,16 @@ router.post('/auth/login', async (req, res) => {
       return res.status(401).json({ error: 'Incorrect PIN.' });
     }
 
+    let isAdmin = Boolean(row.is_admin);
+    if (!isAdmin && isConfiguredAdminName(row.name)) {
+      await pool.query('UPDATE users SET is_admin = TRUE WHERE id = $1', [row.id]);
+      isAdmin = true;
+    }
+
     const user = {
       id: row.id,
       name: row.name,
+      is_admin: isAdmin,
       reminder_times: row.reminder_times,
       has_push: row.has_push,
       created_at: row.created_at
@@ -89,14 +101,19 @@ router.post('/auth/login', async (req, res) => {
 router.get('/me', requireAuth, async (req, res) => {
   try {
     const { rows } = await pool.query(
-      `SELECT id, name, reminder_times, (push_subscription IS NOT NULL) AS has_push, created_at
+      `SELECT id, name, is_admin, reminder_times, (push_subscription IS NOT NULL) AS has_push, created_at
        FROM users WHERE id = $1`,
       [req.userId]
     );
     if (rows.length === 0) {
       return res.status(404).json({ error: 'Profile not found' });
     }
-    res.json({ user: rows[0] });
+    const user = rows[0];
+    if (!user.is_admin && isConfiguredAdminName(user.name)) {
+      await pool.query('UPDATE users SET is_admin = TRUE WHERE id = $1', [user.id]);
+      user.is_admin = true;
+    }
+    res.json({ user });
   } catch {
     res.status(500).json({ error: 'Failed to load profile' });
   }

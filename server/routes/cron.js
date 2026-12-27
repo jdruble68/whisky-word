@@ -75,7 +75,7 @@ router.post('/send-reminders', async (req, res) => {
 
   try {
     const verseRes = await pool.query(
-      'SELECT id, reference FROM verses WHERE is_active = TRUE ORDER BY id DESC LIMIT 1'
+      'SELECT id, reference FROM verses WHERE owner_user_id IS NULL AND is_active = TRUE ORDER BY id DESC LIMIT 1'
     );
     const activeVerse = verseRes.rows[0];
     if (!activeVerse) {

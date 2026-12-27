@@ -88,7 +88,7 @@ router.post('/test', requireAuth, async (req, res) => {
     }
 
     const verseRes = await pool.query(
-      'SELECT reference FROM verses WHERE is_active = TRUE ORDER BY id DESC LIMIT 1'
+      'SELECT reference FROM verses WHERE owner_user_id IS NULL AND is_active = TRUE ORDER BY id DESC LIMIT 1'
     );
     const ref = verseRes.rows[0]?.reference || 'your Verse of the Week';
     const day = user.reminder_times?.current_day || 1;

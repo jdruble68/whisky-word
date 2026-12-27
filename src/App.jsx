@@ -128,6 +128,7 @@ export default function App() {
           )}
           {activeTab === 'memorize' && (
             <MemorizeTab
+              user={user}
               currentDay={currentDay}
               onSelectDay={handleSelectDay}
               onVerseChange={setActiveVerse}

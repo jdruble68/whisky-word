@@ -263,7 +263,14 @@ export default function RemindersTab({ user, setUser, activeVerse, onLogout, sho
       <div className="bg-[#1F1B18] border border-white/10 rounded-2xl p-4 flex items-center justify-between">
         <div>
           <p className="text-xs text-[#766C62]">Signed in as</p>
-          <p className="text-sm font-semibold text-[#F2ECE4]">{user.name}</p>
+          <div className="flex items-center gap-2">
+            <p className="text-sm font-semibold text-[#F2ECE4]">{user.name}</p>
+            {user.is_admin && (
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-[#E8B86D] bg-[#D4943A]/15 border border-[#D8A256]/30 px-1.5 py-0.5 rounded-full">
+                Admin
+              </span>
+            )}
+          </div>
         </div>
         <button
           type="button"
