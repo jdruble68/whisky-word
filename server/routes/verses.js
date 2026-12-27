@@ -18,13 +18,148 @@ async function isUserAdmin(userId) {
   return false;
 }
 
-// GET /api/verses/lookup?q=Ephesians+4:22-24&translation=web|kjv|esv
+const BOOK_TO_USFM = {
+  gen: 'GEN', genesis: 'GEN',
+  ex: 'EXO', exod: 'EXO', exodus: 'EXO',
+  lev: 'LEV', leviticus: 'LEV',
+  num: 'NUM', numbers: 'NUM',
+  deut: 'DEU', deu: 'DEU', deuteronomy: 'DEU',
+  josh: 'JOS', jos: 'JOS', joshua: 'JOS',
+  judg: 'JDG', jdg: 'JDG', judges: 'JDG',
+  ruth: 'RUT', rut: 'RUT',
+  '1sam': '1SA', '1sa': '1SA', '1samuel': '1SA',
+  '2sam': '2SA', '2sa': '2SA', '2samuel': '2SA',
+  '1kings': '1KI', '1kgs': '1KI', '1ki': '1KI',
+  '2kings': '2KI', '2kgs': '2KI', '2ki': '2KI',
+  '1chron': '1CH', '1chr': '1CH', '1ch': '1CH', '1chronicles': '1CH',
+  '2chron': '2CH', '2chr': '2CH', '2ch': '2CH', '2chronicles': '2CH',
+  ezra: 'EZR', ezr: 'EZR',
+  neh: 'NEH', nehemiah: 'NEH',
+  esth: 'EST', est: 'EST', esther: 'EST',
+  job: 'JOB',
+  ps: 'PSA', psa: 'PSA', psalm: 'PSA', psalms: 'PSA',
+  prov: 'PRO', pro: 'PRO', proverbs: 'PRO',
+  eccl: 'ECC', ecc: 'ECC', ecclesiastes: 'ECC',
+  song: 'SNG', sng: 'SNG', sos: 'SNG', songofsongs: 'SNG', songofsolomon: 'SNG',
+  isa: 'ISA', isaiah: 'ISA',
+  jer: 'JER', jeremiah: 'JER',
+  lam: 'LAM', lamentations: 'LAM',
+  ezek: 'EZK', ezk: 'EZK', ezekiel: 'EZK',
+  dan: 'DAN', daniel: 'DAN',
+  hos: 'HOS', hosea: 'HOS',
+  joel: 'JOL', jol: 'JOL',
+  amos: 'AMO', amo: 'AMO',
+  obad: 'OBA', oba: 'OBA', obadiah: 'OBA',
+  jonah: 'JON', jon: 'JON',
+  mic: 'MIC', micah: 'MIC',
+  nah: 'NAM', nam: 'NAM', nahum: 'NAM',
+  hab: 'HAB', habakkuk: 'HAB',
+  zeph: 'ZEP', zep: 'ZEP', zephaniah: 'ZEP',
+  hag: 'HAG', haggai: 'HAG',
+  zech: 'ZEC', zec: 'ZEC', zechariah: 'ZEC',
+  mal: 'MAL', malachi: 'MAL',
+  matt: 'MAT', mat: 'MAT', matthew: 'MAT',
+  mark: 'MRK', mrk: 'MRK', mk: 'MRK',
+  luke: 'LUK', luk: 'LUK', lk: 'LUK',
+  john: 'JHN', jhn: 'JHN', jn: 'JHN',
+  acts: 'ACT', act: 'ACT',
+  rom: 'ROM', romans: 'ROM',
+  '1cor': '1CO', '1co': '1CO', '1corinthians': '1CO',
+  '2cor': '2CO', '2co': '2CO', '2corinthians': '2CO',
+  gal: 'GAL', galatians: 'GAL',
+  eph: 'EPH', ephesians: 'EPH',
+  phil: 'PHP', php: 'PHP', philippians: 'PHP',
+  col: 'COL', colossians: 'COL',
+  '1thess': '1TH', '1th': '1TH', '1thessalonians': '1TH',
+  '2thess': '2TH', '2th': '2TH', '2thessalonians': '2TH',
+  '1tim': '1TI', '1ti': '1TI', '1timothy': '1TI',
+  '2tim': '2TI', '2ti': '2TI', '2timothy': '2TI',
+  titus: 'TIT', tit: 'TIT',
+  philem: 'PHM', phm: 'PHM', philemon: 'PHM',
+  heb: 'HEB', hebrews: 'HEB',
+  jas: 'JAS', jam: 'JAS', james: 'JAS',
+  '1pet': '1PE', '1pe': '1PE', '1peter': '1PE',
+  '2pet': '2PE', '2pe': '2PE', '2peter': '2PE',
+  '1john': '1JN', '1jn': '1JN', '1jhn': '1JN',
+  '2john': '2JN', '2jn': '2JN', '2jhn': '2JN',
+  '3john': '3JN', '3jn': '3JN', '3jhn': '3JN',
+  jude: 'JUD', jud: 'JUD',
+  rev: 'REV', revelation: 'REV'
+};
+
+async function fetchBsbPassage(rawQuery) {
+  const match = rawQuery.match(/^([1-3]?\s*[A-Za-z]+(?:\s+of\s+[A-Za-z]+)?)\s+(\d+)(?::(\d+)(?:\s*-\s*(\d+))?)?$/i);
+  if (!match) {
+    throw new Error('Could not parse reference. Try e.g. "Ephesians 4:22-24" or "John 3:16".');
+  }
+
+  const bookKey = match[1].toLowerCase().replace(/\s+/g, '');
+  const usfm = BOOK_TO_USFM[bookKey];
+  if (!usfm) {
+    throw new Error(`Unknown book "${match[1]}". Try the full book name (e.g. Ephesians).`);
+  }
+
+  const chapter = Number(match[2]);
+  const startVerse = match[3] ? Number(match[3]) : null;
+  const endVerse = match[4] ? Number(match[4]) : startVerse;
+
+  const response = await fetch(`https://bible.helloao.org/api/BSB/${usfm}/${chapter}.json`);
+  if (!response.ok) {
+    throw new Error('Passage not found in BSB.');
+  }
+  const data = await response.json();
+  const verses = (data.chapter?.content || []).filter((item) => {
+    if (item.type !== 'verse') return false;
+    if (startVerse === null) return true;
+    return item.number >= startVerse && item.number <= endVerse;
+  });
+
+  if (verses.length === 0) {
+    throw new Error('No verses found for that range in BSB.');
+  }
+
+  const text = verses
+    .map((v) =>
+      (v.content || [])
+        .map((part) => {
+          if (typeof part === 'string') return part;
+          if (part && typeof part.text === 'string') return part.text;
+          return '';
+        })
+        .join(' ')
+    )
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const bookName = data.book?.name || match[1].trim();
+  const refLabel =
+    startVerse === null
+      ? `${bookName} ${chapter}`
+      : endVerse && endVerse !== startVerse
+      ? `${bookName} ${chapter}:${startVerse}-${endVerse}`
+      : `${bookName} ${chapter}:${startVerse}`;
+
+  return { reference: refLabel, text, translation: 'BSB' };
+}
+
+// GET /api/verses/lookup?q=Ephesians+4:22-24&translation=bsb|web|kjv|asv|ylt|esv
 router.get('/lookup', requireAuth, async (req, res) => {
   const rawQuery = String(req.query.q || '').trim().replace(/[–—−]/g, '-').replace(/\s+/g, ' ');
-  const translation = String(req.query.translation || 'web').trim().toLowerCase();
+  const translation = String(req.query.translation || 'bsb').trim().toLowerCase();
 
   if (!rawQuery) {
     return res.status(400).json({ error: 'Please enter a Bible reference.' });
+  }
+
+  // Free modern public-domain Berean Standard Bible via bible.helloao.org
+  if (translation === 'bsb') {
+    try {
+      const result = await fetchBsbPassage(rawQuery);
+      return res.json(result);
+    } catch (err) {
+      return res.status(404).json({ error: err.message || 'Could not load BSB passage.' });
+    }
   }
 
   // Optional live ESV lookup via Crossway API when ESV_API_KEY is configured
@@ -76,9 +211,10 @@ router.get('/lookup', requireAuth, async (req, res) => {
     });
   }
 
-  // Free public-domain lookup via bible-api.com (WEB, KJV)
+  // Free public-domain lookup via bible-api.com (WEB, KJV, ASV, YLT)
   try {
-    const apiTrans = translation === 'kjv' ? 'kjv' : 'web';
+    const allowed = ['web', 'kjv', 'asv', 'ylt'];
+    const apiTrans = allowed.includes(translation) ? translation : 'web';
     const response = await fetch(
       `https://bible-api.com/${encodeURIComponent(rawQuery)}?translation=${apiTrans}`
     );

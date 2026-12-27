@@ -14,7 +14,7 @@ export default function MemorizeTab({ user, currentDay, onSelectDay, onVerseChan
   const [showHistory, setShowHistory] = useState(false);
   const [progress, setProgress] = useState({}); // { day_number: completed_count }
   const [query, setQuery] = useState('');
-  const [translation, setTranslation] = useState('web');
+  const [translation, setTranslation] = useState('bsb');
   const [loadingVerse, setLoadingVerse] = useState(false);
   const [searchError, setSearchError] = useState('');
   const [mode, setMode] = useState('full'); // 'full' | 'first-letter' | 'hidden'
@@ -400,8 +400,11 @@ export default function MemorizeTab({ user, currentDay, onSelectDay, onVerseChan
               onChange={(e) => setTranslation(e.target.value)}
               className="px-2 py-2 rounded-xl bg-[#161412] border border-white/10 text-xs font-semibold text-[#E8B86D] focus:outline-none"
             >
+              <option value="bsb">BSB</option>
               <option value="web">WEB</option>
               <option value="kjv">KJV</option>
+              <option value="asv">ASV</option>
+              <option value="ylt">YLT</option>
               <option value="esv">ESV</option>
               <option value="nkjv">NKJV</option>
               <option value="nasb">NASB</option>
