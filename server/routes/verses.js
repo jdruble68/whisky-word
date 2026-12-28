@@ -1,22 +1,9 @@
 import { Router } from 'express';
-import { pool, DEFAULT_ADMIN_NAME } from '../db.js';
+import { pool } from '../db.js';
 import { requireAuth } from '../auth.js';
+import { resolveGroupContext } from '../groupContext.js';
 
 const router = Router();
-
-async function isUserAdmin(userId) {
-  const { rows } = await pool.query('SELECT name, is_admin FROM users WHERE id = $1', [userId]);
-  if (rows.length === 0) return false;
-  if (rows[0].is_admin) return true;
-  if (
-    DEFAULT_ADMIN_NAME &&
-    rows[0].name.trim().toLowerCase() === DEFAULT_ADMIN_NAME.toLowerCase()
-  ) {
-    await pool.query('UPDATE users SET is_admin = TRUE WHERE id = $1', [userId]);
-    return true;
-  }
-  return false;
-}
 
 const BOOK_TO_USFM = {
   gen: 'GEN', genesis: 'GEN',
@@ -237,16 +224,19 @@ router.get('/lookup', requireAuth, async (req, res) => {
 });
 
 // GET /api/verses/active — returns active Group verse and the user's Personal verse (if set)
-router.get('/active', requireAuth, async (req, res) => {
+router.get('/active', requireAuth, resolveGroupContext, async (req, res) => {
   try {
     const [groupRes, personalRes] = await Promise.all([
-      pool.query(
-        `SELECT id, reference, text, translation, week_start_date, owner_user_id, is_active
-         FROM verses
-         WHERE owner_user_id IS NULL AND is_active = TRUE
-         ORDER BY id DESC
-         LIMIT 1`
-      ),
+      req.groupId
+        ? pool.query(
+            `SELECT id, reference, text, translation, week_start_date, owner_user_id, group_id, is_active
+             FROM verses
+             WHERE owner_user_id IS NULL AND group_id = $1 AND is_active = TRUE
+             ORDER BY id DESC
+             LIMIT 1`,
+            [req.groupId]
+          )
+        : Promise.resolve({ rows: [] }),
       pool.query(
         `SELECT id, reference, text, translation, week_start_date, owner_user_id, is_active
          FROM verses
@@ -271,8 +261,11 @@ router.get('/active', requireAuth, async (req, res) => {
 });
 
 // GET /api/verses/history?scope=group|personal
-router.get('/history', requireAuth, async (req, res) => {
+router.get('/history', requireAuth, resolveGroupContext, async (req, res) => {
   const scope = req.query.scope === 'personal' ? 'personal' : 'group';
+  if (scope === 'group' && !req.groupId) {
+    return res.json({ verses: [] });
+  }
   try {
     const { rows } =
       scope === 'personal'
@@ -285,11 +278,12 @@ router.get('/history', requireAuth, async (req, res) => {
             [req.userId]
           )
         : await pool.query(
-            `SELECT id, reference, text, translation, week_start_date, owner_user_id, is_active
+            `SELECT id, reference, text, translation, week_start_date, owner_user_id, group_id, is_active
              FROM verses
-             WHERE owner_user_id IS NULL
+             WHERE owner_user_id IS NULL AND group_id = $1
              ORDER BY is_active DESC, id DESC
-             LIMIT 30`
+             LIMIT 30`,
+            [req.groupId]
           );
     res.json({ verses: rows });
   } catch {
@@ -298,7 +292,7 @@ router.get('/history', requireAuth, async (req, res) => {
 });
 
 // PATCH /api/verses/:id — edit an existing verse in place (keeps everyone's progress intact!)
-router.patch('/:id', requireAuth, async (req, res) => {
+router.patch('/:id', requireAuth, resolveGroupContext, async (req, res) => {
   const verseId = Number(req.params.id);
   if (!Number.isInteger(verseId) || verseId <= 0) {
     return res.status(400).json({ error: 'Invalid verse ID' });
@@ -313,7 +307,7 @@ router.patch('/:id', requireAuth, async (req, res) => {
   }
 
   try {
-    const existing = await pool.query('SELECT owner_user_id FROM verses WHERE id = $1', [verseId]);
+    const existing = await pool.query('SELECT owner_user_id, group_id FROM verses WHERE id = $1', [verseId]);
     if (existing.rows.length === 0) {
       return res.status(404).json({ error: 'Verse not found' });
     }
@@ -321,8 +315,8 @@ router.patch('/:id', requireAuth, async (req, res) => {
     if (isPersonal && existing.rows[0].owner_user_id !== req.userId) {
       return res.status(403).json({ error: 'Not authorized' });
     }
-    if (!isPersonal && !(await isUserAdmin(req.userId))) {
-      return res.status(403).json({ error: 'Only the admin can edit the group verse.' });
+    if (!isPersonal && (!req.isGroupAdmin || existing.rows[0].group_id !== req.groupId)) {
+      return res.status(403).json({ error: 'Only the group admin can edit the group verse.' });
     }
 
     const { rows } = await pool.query(
@@ -339,7 +333,7 @@ router.patch('/:id', requireAuth, async (req, res) => {
 });
 
 // PATCH /api/verses/:id/activate — re-activate a past verse (Admin for group, owner for personal)
-router.patch('/:id/activate', requireAuth, async (req, res) => {
+router.patch('/:id/activate', requireAuth, resolveGroupContext, async (req, res) => {
   const verseId = Number(req.params.id);
   const client = await pool.connect();
   try {
@@ -353,8 +347,8 @@ router.patch('/:id/activate', requireAuth, async (req, res) => {
     if (isPersonal && verse.owner_user_id !== req.userId) {
       return res.status(403).json({ error: 'Not authorized' });
     }
-    if (!isPersonal && !(await isUserAdmin(req.userId))) {
-      return res.status(403).json({ error: 'Only the admin can activate a group verse.' });
+    if (!isPersonal && (!req.isGroupAdmin || verse.group_id !== req.groupId)) {
+      return res.status(403).json({ error: 'Only the group admin can activate a group verse.' });
     }
 
     await client.query('BEGIN');
@@ -365,7 +359,8 @@ router.patch('/:id/activate', requireAuth, async (req, res) => {
       );
     } else {
       await client.query(
-        'UPDATE verses SET is_active = FALSE WHERE owner_user_id IS NULL AND is_active = TRUE'
+        'UPDATE verses SET is_active = FALSE WHERE owner_user_id IS NULL AND group_id = $1 AND is_active = TRUE',
+        [req.groupId]
       );
     }
     const { rows } = await client.query(
@@ -396,13 +391,13 @@ router.delete('/personal', requireAuth, async (req, res) => {
 });
 
 // DELETE /api/verses/:id — permanently remove a verse (Admin for group, owner for personal)
-router.delete('/:id', requireAuth, async (req, res) => {
+router.delete('/:id', requireAuth, resolveGroupContext, async (req, res) => {
   const verseId = Number(req.params.id);
   if (!Number.isInteger(verseId) || verseId <= 0) {
     return res.status(400).json({ error: 'Invalid verse ID' });
   }
   try {
-    const existing = await pool.query('SELECT owner_user_id FROM verses WHERE id = $1', [verseId]);
+    const existing = await pool.query('SELECT owner_user_id, group_id FROM verses WHERE id = $1', [verseId]);
     if (existing.rows.length === 0) {
       return res.status(404).json({ error: 'Verse not found' });
     }
@@ -410,8 +405,8 @@ router.delete('/:id', requireAuth, async (req, res) => {
     if (isPersonal && existing.rows[0].owner_user_id !== req.userId) {
       return res.status(403).json({ error: 'Not authorized' });
     }
-    if (!isPersonal && !(await isUserAdmin(req.userId))) {
-      return res.status(403).json({ error: 'Only the admin can delete a group verse.' });
+    if (!isPersonal && (!req.isGroupAdmin || existing.rows[0].group_id !== req.groupId)) {
+      return res.status(403).json({ error: 'Only the group admin can delete a group verse.' });
     }
     await pool.query('DELETE FROM verses WHERE id = $1', [verseId]);
     res.json({ deleted: true });
@@ -421,8 +416,11 @@ router.delete('/:id', requireAuth, async (req, res) => {
 });
 
 // GET /api/verses/quick?scope=group|personal
-router.get('/quick', requireAuth, async (req, res) => {
+router.get('/quick', requireAuth, resolveGroupContext, async (req, res) => {
   const scope = req.query.scope === 'personal' ? 'personal' : 'group';
+  if (scope === 'group' && !req.groupId) {
+    return res.json({ items: [] });
+  }
   try {
     const { rows } =
       scope === 'personal'
@@ -431,7 +429,8 @@ router.get('/quick', requireAuth, async (req, res) => {
             [req.userId]
           )
         : await pool.query(
-            'SELECT id, reference FROM quick_verses WHERE owner_user_id IS NULL ORDER BY id ASC'
+            'SELECT id, reference FROM quick_verses WHERE owner_user_id IS NULL AND group_id = $1 ORDER BY id ASC',
+            [req.groupId]
           );
     res.json({ items: rows });
   } catch {
@@ -440,21 +439,21 @@ router.get('/quick', requireAuth, async (req, res) => {
 });
 
 // POST /api/verses/quick — add a quick-pick chip
-router.post('/quick', requireAuth, async (req, res) => {
+router.post('/quick', requireAuth, resolveGroupContext, async (req, res) => {
   const reference = String(req.body?.reference || '').trim().replace(/[–—−]/g, '-').replace(/\s+/g, ' ');
   const scope = req.body?.scope === 'personal' ? 'personal' : 'group';
 
   if (!reference || reference.length > 60) {
     return res.status(400).json({ error: 'Enter a valid reference.' });
   }
-  if (scope === 'group' && !(await isUserAdmin(req.userId))) {
-    return res.status(403).json({ error: 'Only the admin can edit group quick-picks.' });
+  if (scope === 'group' && (!req.groupId || !req.isGroupAdmin)) {
+    return res.status(403).json({ error: 'Only the group admin can edit group quick-picks.' });
   }
 
   try {
     const { rows } = await pool.query(
-      'INSERT INTO quick_verses (reference, owner_user_id) VALUES ($1, $2) RETURNING id, reference',
-      [reference, scope === 'personal' ? req.userId : null]
+      'INSERT INTO quick_verses (reference, owner_user_id, group_id) VALUES ($1, $2, $3) RETURNING id, reference',
+      [reference, scope === 'personal' ? req.userId : null, scope === 'personal' ? null : req.groupId]
     );
     res.status(201).json({ item: rows[0] });
   } catch {
@@ -463,10 +462,10 @@ router.post('/quick', requireAuth, async (req, res) => {
 });
 
 // DELETE /api/verses/quick/:id — remove a quick-pick chip
-router.delete('/quick/:id', requireAuth, async (req, res) => {
+router.delete('/quick/:id', requireAuth, resolveGroupContext, async (req, res) => {
   const chipId = Number(req.params.id);
   try {
-    const existing = await pool.query('SELECT owner_user_id FROM quick_verses WHERE id = $1', [chipId]);
+    const existing = await pool.query('SELECT owner_user_id, group_id FROM quick_verses WHERE id = $1', [chipId]);
     if (existing.rows.length === 0) {
       return res.status(404).json({ error: 'Quick-pick not found' });
     }
@@ -474,8 +473,8 @@ router.delete('/quick/:id', requireAuth, async (req, res) => {
     if (isPersonal && existing.rows[0].owner_user_id !== req.userId) {
       return res.status(403).json({ error: 'Not authorized' });
     }
-    if (!isPersonal && !(await isUserAdmin(req.userId))) {
-      return res.status(403).json({ error: 'Only the admin can remove group quick-picks.' });
+    if (!isPersonal && (!req.isGroupAdmin || existing.rows[0].group_id !== req.groupId)) {
+      return res.status(403).json({ error: 'Only the group admin can remove group quick-picks.' });
     }
     await pool.query('DELETE FROM quick_verses WHERE id = $1', [chipId]);
     res.json({ deleted: true });
@@ -484,8 +483,8 @@ router.delete('/quick/:id', requireAuth, async (req, res) => {
   }
 });
 
-// POST /api/verses — set Group verse (admin only) or Personal verse (any member)
-router.post('/', requireAuth, async (req, res) => {
+// POST /api/verses — set Group verse (group admin only) or Personal verse (any member)
+router.post('/', requireAuth, resolveGroupContext, async (req, res) => {
   const reference = String(req.body?.reference || '').trim();
   const text = String(req.body?.text || '').replace(/\s+/g, ' ').trim();
   const translation = String(req.body?.translation || 'WEB').trim().toUpperCase();
@@ -496,8 +495,10 @@ router.post('/', requireAuth, async (req, res) => {
   }
 
   if (scope === 'group') {
-    const admin = await isUserAdmin(req.userId);
-    if (!admin) {
+    if (!req.groupId) {
+      return res.status(403).json({ error: 'Join or create a group first.' });
+    }
+    if (!req.isGroupAdmin) {
       return res.status(403).json({
         error: 'Only the group admin can assign the Group Verse. Switch to "My Verse" to set your own.'
       });
@@ -523,15 +524,16 @@ router.post('/', requireAuth, async (req, res) => {
       return res.status(201).json({ verse: rows[0], scope: 'personal' });
     }
 
-    // Group scope (admin only)
+    // Group scope (group admin only)
     await client.query(
-      'UPDATE verses SET is_active = FALSE WHERE owner_user_id IS NULL AND is_active = TRUE'
+      'UPDATE verses SET is_active = FALSE WHERE owner_user_id IS NULL AND group_id = $1 AND is_active = TRUE',
+      [req.groupId]
     );
     const { rows } = await client.query(
-      `INSERT INTO verses (reference, text, translation, week_start_date, owner_user_id, is_active)
-       VALUES ($1, $2, $3, CURRENT_DATE, NULL, TRUE)
-       RETURNING id, reference, text, translation, week_start_date, owner_user_id, is_active`,
-      [reference, text, translation]
+      `INSERT INTO verses (reference, text, translation, week_start_date, owner_user_id, group_id, is_active)
+       VALUES ($1, $2, $3, CURRENT_DATE, NULL, $4, TRUE)
+       RETURNING id, reference, text, translation, week_start_date, owner_user_id, group_id, is_active`,
+      [reference, text, translation, req.groupId]
     );
     await client.query('COMMIT');
     res.status(201).json({ verse: rows[0], scope: 'group' });

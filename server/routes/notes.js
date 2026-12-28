@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import { pool } from '../db.js';
 import { requireAuth } from '../auth.js';
+import { resolveGroupContext } from '../groupContext.js';
 
 const router = Router();
-router.use(requireAuth);
+router.use(requireAuth, resolveGroupContext);
 
 // GET /api/notes?scope=mine|group&q=search
 router.get('/', async (req, res) => {
@@ -13,7 +14,11 @@ router.get('/', async (req, res) => {
   const conditions = [];
 
   if (scope === 'group') {
-    conditions.push('n.is_shared = TRUE');
+    if (!req.groupId) {
+      return res.json({ notes: [] });
+    }
+    params.push(req.groupId);
+    conditions.push(`n.is_shared = TRUE AND n.group_id = $${params.length}`);
   } else {
     params.push(req.userId);
     conditions.push(`n.user_id = $${params.length}`);
@@ -54,12 +59,16 @@ router.post('/', async (req, res) => {
     return res.status(400).json({ error: 'Note is too long (max 3000 characters).' });
   }
 
+  if (isShared && !req.groupId) {
+    return res.status(403).json({ error: 'Join or create a group first to share notes.' });
+  }
+
   try {
     const { rows } = await pool.query(
-      `INSERT INTO notes (user_id, content, is_shared)
-       VALUES ($1, $2, $3)
-       RETURNING id, user_id, content, is_pinned, is_shared, created_at`,
-      [req.userId, content, isShared]
+      `INSERT INTO notes (user_id, content, is_shared, group_id)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id, user_id, content, is_pinned, is_shared, group_id, created_at`,
+      [req.userId, content, isShared, isShared ? req.groupId : null]
     );
     res.status(201).json({
       note: { ...rows[0], author_name: req.userName }
@@ -91,8 +100,13 @@ router.patch('/:id', async (req, res) => {
       updates.push(`is_pinned = $${params.length}`);
     }
     if (typeof is_shared === 'boolean') {
+      if (is_shared && !req.groupId) {
+        return res.status(403).json({ error: 'Join or create a group first to share notes.' });
+      }
       params.push(is_shared);
       updates.push(`is_shared = $${params.length}`);
+      params.push(is_shared ? req.groupId : null);
+      updates.push(`group_id = $${params.length}`);
     }
     if (typeof content === 'string' && content.trim()) {
       params.push(content.trim());

@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { apiFetch, getToken, setToken } from './api.js';
+import { apiFetch, getToken, setToken, getActiveGroupId, setActiveGroupId } from './api.js';
 import AuthScreen from './components/AuthScreen.jsx';
 import NotesTab from './components/NotesTab.jsx';
 import MemorizeTab from './components/MemorizeTab.jsx';
 import PoursTab from './components/PoursTab.jsx';
 import RemindersTab from './components/RemindersTab.jsx';
+import GroupsModal from './components/GroupsModal.jsx';
 
 const SUBTITLES = {
   notes: 'Notes & Group Prayer',
@@ -20,6 +21,14 @@ export default function App() {
     window.location.hash === '#memorize' ? 'memorize' : 'notes'
   );
   const [activeVerse, setActiveVerse] = useState(null);
+  const [groups, setGroups] = useState([]);
+  const [pendingGroups, setPendingGroups] = useState([]);
+  const [activeGroupId, setActiveGroupState] = useState(getActiveGroupId());
+  const [groupsModalOpen, setGroupsModalOpen] = useState(false);
+  const [pendingJoinCode, setPendingJoinCode] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    return (params.get('join') || '').trim().toUpperCase();
+  });
   const [toast, setToast] = useState('');
   const toastTimer = useRef(null);
 
@@ -29,16 +38,55 @@ export default function App() {
     toastTimer.current = setTimeout(() => setToast(''), 2500);
   }
 
+  async function refreshGroups(preferredGroupId) {
+    try {
+      const data = await apiFetch('/api/groups/mine');
+      const list = data.groups || [];
+      setGroups(list);
+      setPendingGroups(data.pending || []);
+
+      const currentStored = preferredGroupId || getActiveGroupId() || data.activeGroupId;
+      const valid = list.find((g) => g.id === Number(currentStored)) || list[0] || null;
+      const nextId = valid ? valid.id : null;
+      setActiveGroupId(nextId);
+      setActiveGroupState(nextId);
+    } catch {
+      // ignore
+    }
+  }
+
+  async function handleSelectGroup(groupId) {
+    setActiveGroupId(groupId);
+    setActiveGroupState(groupId);
+    try {
+      await apiFetch('/api/groups/active', {
+        method: 'PUT',
+        body: JSON.stringify({ groupId })
+      });
+    } catch {
+      // ignore
+    }
+  }
+
   useEffect(() => {
     if (!getToken()) {
       setBooting(false);
       return;
     }
     apiFetch('/api/me')
-      .then((data) => setUser(data.user))
+      .then(async (data) => {
+        setUser(data.user);
+        await refreshGroups();
+      })
       .catch(() => setToken(null))
       .finally(() => setBooting(false));
   }, []);
+
+  useEffect(() => {
+    if (user && pendingJoinCode) {
+      setGroupsModalOpen(true);
+    }
+  }, [user, pendingJoinCode]);
 
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
@@ -71,7 +119,11 @@ export default function App() {
 
   function handleLogout() {
     setToken(null);
+    setActiveGroupId(null);
     setUser(null);
+    setGroups([]);
+    setPendingGroups([]);
+    setActiveGroupState(null);
   }
 
   if (booting) {
@@ -83,9 +135,19 @@ export default function App() {
   }
 
   if (!user) {
-    return <AuthScreen onAuthenticated={(u) => setUser(u)} />;
+    return (
+      <AuthScreen
+        initialInviteCode={pendingJoinCode}
+        onAuthenticated={async (u) => {
+          setUser(u);
+          await refreshGroups();
+        }}
+      />
+    );
   }
 
+  const activeGroup = groups.find((g) => g.id === activeGroupId) || groups[0] || null;
+  const isGroupAdmin = activeGroup?.role === 'admin';
   const currentDay = user.reminder_times?.current_day || 1;
 
   return (
@@ -114,23 +176,38 @@ export default function App() {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('reminders')}
-            className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#D4943A]/15 border border-[#D8A256]/30 text-[#E8B86D]"
-          >
-            Day {currentDay}/7
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setGroupsModalOpen(true)}
+              className="relative flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-[#E4DDD3] hover:border-[#D8A256]/40 max-w-[130px]"
+              title="Switch or manage groups"
+            >
+              <span className="truncate">{activeGroup ? activeGroup.name : 'Join Group'}</span>
+              <span className="text-[10px] text-[#8F8478]">▾</span>
+              {activeGroup?.pending_count > 0 && (
+                <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('reminders')}
+              className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#D4943A]/15 border border-[#D8A256]/30 text-[#E8B86D]"
+            >
+              Day {currentDay}/7
+            </button>
+          </div>
         </header>
 
         {/* Active View */}
-        <main className="flex-1 min-h-0 overflow-hidden">
+        <main key={activeGroup?.id || 'no-group'} className="flex-1 min-h-0 overflow-hidden">
           {activeTab === 'notes' && (
-            <NotesTab user={user} showToast={showToast} />
+            <NotesTab user={user} activeGroup={activeGroup} showToast={showToast} />
           )}
           {activeTab === 'memorize' && (
             <MemorizeTab
               user={user}
+              isGroupAdmin={isGroupAdmin}
               currentDay={currentDay}
               onSelectDay={handleSelectDay}
               onVerseChange={setActiveVerse}
@@ -138,7 +215,7 @@ export default function App() {
             />
           )}
           {activeTab === 'pours' && (
-            <PoursTab user={user} showToast={showToast} />
+            <PoursTab user={user} isGroupAdmin={isGroupAdmin} showToast={showToast} />
           )}
           {activeTab === 'reminders' && (
             <RemindersTab
@@ -214,6 +291,27 @@ export default function App() {
           })}
         </nav>
       </div>
+
+      {/* Groups Modal */}
+      <GroupsModal
+        isOpen={groupsModalOpen}
+        onClose={() => {
+          setGroupsModalOpen(false);
+          if (pendingJoinCode) {
+            setPendingJoinCode('');
+            const url = new URL(window.location.href);
+            url.searchParams.delete('join');
+            window.history.replaceState({}, '', url.toString());
+          }
+        }}
+        groups={groups}
+        pendingGroups={pendingGroups}
+        activeGroup={activeGroup}
+        initialCode={pendingJoinCode}
+        onSelectGroup={handleSelectGroup}
+        onRefreshGroups={refreshGroups}
+        showToast={showToast}
+      />
 
       {/* Toast */}
       {toast && (

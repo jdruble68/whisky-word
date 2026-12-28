@@ -14,6 +14,7 @@ import remindersRoutes from './routes/reminders.js';
 import cronRoutes from './routes/cron.js';
 import adminRoutes from './routes/admin.js';
 import poursRoutes from './routes/pours.js';
+import groupsRoutes from './routes/groups.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -39,6 +40,7 @@ app.use('/api/reminders', remindersRoutes);
 app.use('/api/cron', cronRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/pours', poursRoutes);
+app.use('/api/groups', groupsRoutes);
 
 // Serve built React/Vite frontend static files
 if (fs.existsSync(distDir)) {

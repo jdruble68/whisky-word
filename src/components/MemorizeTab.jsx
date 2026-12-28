@@ -2,8 +2,15 @@ import React, { useEffect, useState } from 'react';
 import { apiFetch } from '../api.js';
 import { PLAN_SCHEDULE, TOTAL_WEEK_REPS, toFirstLetterHints } from '../lib/schedule.js';
 
-export default function MemorizeTab({ user, currentDay, onSelectDay, onVerseChange, showToast }) {
-  const isAdmin = Boolean(user?.is_admin);
+export default function MemorizeTab({
+  user,
+  isGroupAdmin,
+  currentDay,
+  onSelectDay,
+  onVerseChange,
+  showToast
+}) {
+  const isAdmin = typeof isGroupAdmin === 'boolean' ? isGroupAdmin : Boolean(user?.is_admin);
   const [verseScope, setVerseScope] = useState('group'); // 'group' | 'personal'
   const [groupVerse, setGroupVerse] = useState(null);
   const [personalVerse, setPersonalVerse] = useState(null);

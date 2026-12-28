@@ -1,28 +1,23 @@
 import { Router } from 'express';
-import { pool, DEFAULT_ADMIN_NAME } from '../db.js';
+import { pool } from '../db.js';
 import { requireAuth } from '../auth.js';
+import { resolveGroupContext, requireActiveGroup } from '../groupContext.js';
 
 const router = Router();
-router.use(requireAuth);
+router.use(requireAuth, resolveGroupContext);
 
 const VALID_CATEGORIES = ['Whiskey', 'Bourbon', 'Rye', 'Scotch', 'Cocktail', 'Other'];
 
-async function isUserAdmin(userId) {
-  const { rows } = await pool.query('SELECT name, is_admin FROM users WHERE id = $1', [userId]);
-  if (rows.length === 0) return false;
-  if (rows[0].is_admin) return true;
-  return Boolean(
-    DEFAULT_ADMIN_NAME &&
-      rows[0].name.trim().toLowerCase() === DEFAULT_ADMIN_NAME.toLowerCase()
-  );
-}
-
 // GET /api/pours?category=All&q=
 router.get('/', async (req, res) => {
+  if (!req.groupId) {
+    return res.json({ pours: [] });
+  }
+
   const category = String(req.query.category || '').trim();
   const q = String(req.query.q || '').trim();
-  const params = [];
-  const conditions = [];
+  const params = [req.groupId];
+  const conditions = ['p.group_id = $1'];
 
   if (category && category !== 'All') {
     params.push(category);
@@ -53,7 +48,10 @@ router.get('/', async (req, res) => {
       `SELECT r.pour_id, r.user_id, u.name AS user_name, r.rating, r.comment, r.updated_at
        FROM pour_ratings r
        JOIN users u ON u.id = r.user_id
-       ORDER BY r.updated_at DESC`
+       JOIN pours p ON p.id = r.pour_id
+       WHERE p.group_id = $1
+       ORDER BY r.updated_at DESC`,
+      [req.groupId]
     );
 
     const ratingsByPour = new Map();
@@ -84,7 +82,7 @@ router.get('/', async (req, res) => {
 });
 
 // POST /api/pours — add a whiskey or mixed drink (plus optional initial rating)
-router.post('/', async (req, res) => {
+router.post('/', requireActiveGroup, async (req, res) => {
   const name = String(req.body?.name || '').trim();
   const rawCategory = String(req.body?.category || 'Whiskey').trim();
   const category = VALID_CATEGORIES.includes(rawCategory) ? rawCategory : 'Whiskey';
@@ -100,10 +98,10 @@ router.post('/', async (req, res) => {
   try {
     await client.query('BEGIN');
     const { rows } = await client.query(
-      `INSERT INTO pours (name, category, distillery, notes, added_by)
-       VALUES ($1, $2, $3, $4, $5)
-       RETURNING id, name, category, distillery, notes, added_by, created_at`,
-      [name, category, distillery, notes, req.userId]
+      `INSERT INTO pours (name, category, distillery, notes, added_by, group_id)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING id, name, category, distillery, notes, added_by, group_id, created_at`,
+      [name, category, distillery, notes, req.userId, req.groupId]
     );
     const pour = rows[0];
 
@@ -126,7 +124,7 @@ router.post('/', async (req, res) => {
 });
 
 // PUT /api/pours/:id/rate — upsert current user's 1–5 rating and optional comment
-router.put('/:id/rate', async (req, res) => {
+router.put('/:id/rate', requireActiveGroup, async (req, res) => {
   const pourId = Number(req.params.id);
   const rating = Number(req.body?.rating);
   const comment = String(req.body?.comment || '').trim().slice(0, 400) || null;
@@ -136,6 +134,10 @@ router.put('/:id/rate', async (req, res) => {
   }
 
   try {
+    const check = await pool.query('SELECT group_id FROM pours WHERE id = $1', [pourId]);
+    if (check.rows.length === 0 || check.rows[0].group_id !== req.groupId) {
+      return res.status(404).json({ error: 'Pour not found in this group.' });
+    }
     await pool.query(
       `INSERT INTO pour_ratings (pour_id, user_id, rating, comment, updated_at)
        VALUES ($1, $2, $3, $4, NOW())
@@ -149,8 +151,8 @@ router.put('/:id/rate', async (req, res) => {
   }
 });
 
-// PATCH /api/pours/:id — owner or admin can edit a pour (keeps all ratings intact!)
-router.patch('/:id', async (req, res) => {
+// PATCH /api/pours/:id — owner or group admin can edit a pour (keeps all ratings intact!)
+router.patch('/:id', requireActiveGroup, async (req, res) => {
   const pourId = Number(req.params.id);
   const name = String(req.body?.name || '').trim();
   const rawCategory = String(req.body?.category || 'Whiskey').trim();
@@ -163,11 +165,12 @@ router.patch('/:id', async (req, res) => {
   }
 
   try {
-    const existing = await pool.query('SELECT added_by FROM pours WHERE id = $1', [pourId]);
-    if (existing.rows.length === 0) return res.status(404).json({ error: 'Pour not found' });
-    const admin = await isUserAdmin(req.userId);
-    if (existing.rows[0].added_by !== req.userId && !admin) {
-      return res.status(403).json({ error: 'Only the creator or admin can edit this pour.' });
+    const existing = await pool.query('SELECT added_by, group_id FROM pours WHERE id = $1', [pourId]);
+    if (existing.rows.length === 0 || existing.rows[0].group_id !== req.groupId) {
+      return res.status(404).json({ error: 'Pour not found' });
+    }
+    if (existing.rows[0].added_by !== req.userId && !req.isGroupAdmin) {
+      return res.status(403).json({ error: 'Only the creator or group admin can edit this pour.' });
     }
     const { rows } = await pool.query(
       `UPDATE pours
@@ -182,15 +185,16 @@ router.patch('/:id', async (req, res) => {
   }
 });
 
-// DELETE /api/pours/:id — owner or admin can remove a pour
-router.delete('/:id', async (req, res) => {
+// DELETE /api/pours/:id — owner or group admin can remove a pour
+router.delete('/:id', requireActiveGroup, async (req, res) => {
   const pourId = Number(req.params.id);
   try {
-    const existing = await pool.query('SELECT added_by FROM pours WHERE id = $1', [pourId]);
-    if (existing.rows.length === 0) return res.status(404).json({ error: 'Pour not found' });
-    const admin = await isUserAdmin(req.userId);
-    if (existing.rows[0].added_by !== req.userId && !admin) {
-      return res.status(403).json({ error: 'Only the creator or admin can delete this pour.' });
+    const existing = await pool.query('SELECT added_by, group_id FROM pours WHERE id = $1', [pourId]);
+    if (existing.rows.length === 0 || existing.rows[0].group_id !== req.groupId) {
+      return res.status(404).json({ error: 'Pour not found' });
+    }
+    if (existing.rows[0].added_by !== req.userId && !req.isGroupAdmin) {
+      return res.status(403).json({ error: 'Only the creator or group admin can delete this pour.' });
     }
     await pool.query('DELETE FROM pours WHERE id = $1', [pourId]);
     res.json({ deleted: true });

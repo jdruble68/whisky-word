@@ -24,10 +24,11 @@ router.get('/users', async (_req, res) => {
   }
 });
 
-// Create a new profile with a 4-digit PIN
+// Create a new profile with a 4-digit PIN (and optional group invite code)
 router.post('/auth/register', async (req, res) => {
   const name = String(req.body?.name || '').trim();
   const pin = String(req.body?.pin || '').trim();
+  const inviteCode = String(req.body?.inviteCode || '').trim().toUpperCase();
 
   if (name.length < 2 || name.length > 32) {
     return res.status(400).json({ error: 'Name must be between 2 and 32 characters.' });
@@ -36,23 +37,60 @@ router.post('/auth/register', async (req, res) => {
     return res.status(400).json({ error: 'PIN must be exactly 4 digits.' });
   }
 
+  const client = await pool.connect();
   try {
+    await client.query('BEGIN');
+
+    let targetGroup = null;
+    if (inviteCode) {
+      const gRes = await client.query(
+        'SELECT id, name, join_policy FROM groups WHERE UPPER(invite_code) = $1',
+        [inviteCode]
+      );
+      if (gRes.rows.length === 0) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ error: 'Invalid invite code. Check with your group leader.' });
+      }
+      targetGroup = gRes.rows[0];
+    }
+
     const pinHash = hashPin(pin);
     const isAdmin = isConfiguredAdminName(name);
-    const { rows } = await pool.query(
+    const { rows } = await client.query(
       `INSERT INTO users (name, pin, is_admin, reminder_times)
        VALUES ($1, $2, $3, $4::jsonb)
        RETURNING id, name, is_admin, reminder_times, (push_subscription IS NOT NULL) AS has_push, created_at`,
       [name, pinHash, isAdmin, JSON.stringify(DEFAULT_REMINDER_TIMES)]
     );
     const user = rows[0];
+
+    let joinStatus = null;
+    if (targetGroup) {
+      joinStatus = targetGroup.join_policy === 'request_approval' ? 'pending' : 'active';
+      await client.query(
+        `INSERT INTO group_members (group_id, user_id, role, status)
+         VALUES ($1, $2, 'member', $3)`,
+        [targetGroup.id, user.id, joinStatus]
+      );
+      if (joinStatus === 'active') {
+        await client.query('UPDATE users SET active_group_id = $1 WHERE id = $2', [
+          targetGroup.id,
+          user.id
+        ]);
+      }
+    }
+
+    await client.query('COMMIT');
     const token = signToken(user.id, user.name);
-    res.status(201).json({ token, user });
+    res.status(201).json({ token, user, joinStatus });
   } catch (err) {
+    await client.query('ROLLBACK');
     if (err.code === '23505') {
       return res.status(409).json({ error: 'A profile with that name already exists.' });
     }
     res.status(500).json({ error: 'Could not create profile' });
+  } finally {
+    client.release();
   }
 });
 

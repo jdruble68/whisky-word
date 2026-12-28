@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { apiFetch, setToken } from '../api.js';
 
-export default function AuthScreen({ onAuthenticated }) {
-  const [mode, setMode] = useState('login'); // 'login' | 'register'
+export default function AuthScreen({ onAuthenticated, initialInviteCode = '' }) {
+  const [mode, setMode] = useState(initialInviteCode ? 'register' : 'login'); // 'login' | 'register'
   const [profiles, setProfiles] = useState([]);
   const [selectedUserId, setSelectedUserId] = useState('');
   const [name, setName] = useState('');
   const [pin, setPin] = useState('');
+  const [inviteCode, setInviteCode] = useState(initialInviteCode);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -39,7 +40,11 @@ export default function AuthScreen({ onAuthenticated }) {
         mode === 'register'
           ? await apiFetch('/api/auth/register', {
               method: 'POST',
-              body: JSON.stringify({ name: name.trim(), pin })
+              body: JSON.stringify({
+                name: name.trim(),
+                pin,
+                inviteCode: inviteCode.trim() || undefined
+              })
             })
           : await apiFetch('/api/auth/login', {
               method: 'POST',
@@ -132,22 +137,37 @@ export default function AuthScreen({ onAuthenticated }) {
                 </div>
               </div>
             ) : (
-              <div>
-                <label htmlFor="reg-name" className="block text-xs font-medium text-[#ABA094] mb-1.5">
-                  Your Name
-                </label>
-                <input
-                  id="reg-name"
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Caleb"
-                  required
-                  minLength={2}
-                  maxLength={32}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#161412] border border-white/10 text-[#F2ECE4] placeholder-[#6B6158] focus:outline-none focus:border-[#D8A256]/50"
-                />
-              </div>
+              <>
+                <div>
+                  <label htmlFor="reg-name" className="block text-xs font-medium text-[#ABA094] mb-1.5">
+                    Your Name
+                  </label>
+                  <input
+                    id="reg-name"
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="e.g. Caleb"
+                    required
+                    minLength={2}
+                    maxLength={32}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#161412] border border-white/10 text-[#F2ECE4] placeholder-[#6B6158] focus:outline-none focus:border-[#D8A256]/50"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="reg-code" className="block text-xs font-medium text-[#ABA094] mb-1.5">
+                    Group Invite Code <span className="text-[#766C62]">(optional)</span>
+                  </label>
+                  <input
+                    id="reg-code"
+                    type="text"
+                    value={inviteCode}
+                    onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+                    placeholder="e.g. WORD-4829"
+                    className="w-full px-3.5 py-2 rounded-xl bg-[#161412] border border-white/10 text-sm text-[#F2ECE4] placeholder-[#6B6158] uppercase focus:outline-none focus:border-[#D8A256]/50"
+                  />
+                </div>
+              </>
             )}
 
             <div>

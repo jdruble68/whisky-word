@@ -74,19 +74,22 @@ router.post('/send-reminders', async (req, res) => {
   }
 
   try {
-    const verseRes = await pool.query(
-      'SELECT id, reference FROM verses WHERE owner_user_id IS NULL AND is_active = TRUE ORDER BY id DESC LIMIT 1'
-    );
-    const activeVerse = verseRes.rows[0];
-    if (!activeVerse) {
-      return res.json({ sent: 0, checked: 0, reason: 'No active verse' });
-    }
+    const [groupVersesRes, personalVersesRes, usersRes] = await Promise.all([
+      pool.query(
+        'SELECT group_id, reference FROM verses WHERE owner_user_id IS NULL AND is_active = TRUE'
+      ),
+      pool.query(
+        'SELECT owner_user_id, reference FROM verses WHERE owner_user_id IS NOT NULL AND is_active = TRUE'
+      ),
+      pool.query(
+        `SELECT id, name, active_group_id, reminder_times, push_subscription, last_reminded
+         FROM users
+         WHERE push_subscription IS NOT NULL`
+      )
+    ]);
 
-    const usersRes = await pool.query(
-      `SELECT id, name, reminder_times, push_subscription, last_reminded
-       FROM users
-       WHERE push_subscription IS NOT NULL`
-    );
+    const verseByGroup = new Map(groupVersesRes.rows.map((v) => [v.group_id, v.reference]));
+    const verseByUser = new Map(personalVersesRes.rows.map((v) => [v.owner_user_id, v.reference]));
 
     const WINDOW_MINUTES = 8; // Matches a */10 or */5 minute cron ping comfortably
     let sent = 0;
@@ -113,10 +116,14 @@ router.post('/send-reminders', async (req, res) => {
         const alreadySent = lastReminded[slot] === dateKey;
 
         if (diff <= WINDOW_MINUTES && !alreadySent) {
+          const verseRef =
+            verseByGroup.get(user.active_group_id) ||
+            verseByUser.get(user.id) ||
+            'your memory verse';
           const slotLabel = slot.charAt(0).toUpperCase() + slot.slice(1);
           const result = await sendPushToUser(user.id, user.push_subscription, {
             title: `${slotLabel} Check-In · Whiskey & the Word`,
-            body: `Day ${dayNumber} check-in for ${activeVerse.reference} — tap to test yourself.`,
+            body: `Day ${dayNumber} check-in for ${verseRef} — tap to test yourself.`,
             url: '/#memorize',
             tag: `checkin-${dateKey}-${slot}`
           });

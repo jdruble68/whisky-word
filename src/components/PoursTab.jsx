@@ -35,8 +35,8 @@ function StarRow({ value, onChange, size = 'md' }) {
   );
 }
 
-export default function PoursTab({ user, showToast }) {
-  const isAdmin = Boolean(user?.is_admin);
+export default function PoursTab({ user, isGroupAdmin, showToast }) {
+  const isAdmin = typeof isGroupAdmin === 'boolean' ? isGroupAdmin : Boolean(user?.is_admin);
   const [pours, setPours] = useState([]);
   const [category, setCategory] = useState('All');
   const [search, setSearch] = useState('');
