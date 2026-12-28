@@ -147,7 +147,7 @@ router.post('/send-reminders', async (req, res) => {
       checked: usersRes.rows.length,
       sent,
       skipped,
-      verse: activeVerse.reference,
+      groupVerses: groupVersesRes.rows.length,
       details
     });
   } catch (err) {
