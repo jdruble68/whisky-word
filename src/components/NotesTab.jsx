@@ -204,14 +204,14 @@ export default function NotesTab({ user, showToast }) {
     <div className="flex flex-col h-full min-h-0">
       {/* Scope Switcher + Search + Categories */}
       <div className="px-4 pt-3 pb-2 space-y-2.5 shrink-0">
-        <div className="grid grid-cols-2 gap-1 bg-[#161412] p-1 rounded-xl border border-white/10">
+        <div className="grid grid-cols-2 gap-1 bg-[#141210] p-1 rounded-xl border border-white/20">
           <button
             type="button"
             onClick={() => setScope('mine')}
             className={`py-1.5 rounded-lg text-xs font-semibold transition ${
               scope === 'mine'
-                ? 'bg-[#D4943A]/20 text-[#E8B86D] border border-[#D8A256]/30'
-                : 'text-[#8F8478]'
+                ? 'bg-[#D4943A]/28 text-[#F0C276] border border-[#E8B86D]/45'
+                : 'text-[#B2A699]'
             }`}
           >
             My Notes
@@ -221,8 +221,8 @@ export default function NotesTab({ user, showToast }) {
             onClick={() => setScope('group')}
             className={`py-1.5 rounded-lg text-xs font-semibold transition ${
               scope === 'group'
-                ? 'bg-[#D4943A]/20 text-[#E8B86D] border border-[#D8A256]/30'
-                : 'text-[#8F8478]'
+                ? 'bg-[#D4943A]/28 text-[#F0C276] border border-[#E8B86D]/45'
+                : 'text-[#B2A699]'
             }`}
           >
             Group Board
@@ -235,7 +235,7 @@ export default function NotesTab({ user, showToast }) {
             fill="none"
             stroke="currentColor"
             strokeWidth="1.7"
-            className="w-4 h-4 text-[#766C62] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            className="w-4 h-4 text-[#9E9386] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
           >
             <circle cx="9" cy="9" r="5.5" />
             <path d="M13.5 13.5L17 17" strokeLinecap="round" />
@@ -245,13 +245,13 @@ export default function NotesTab({ user, showToast }) {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={scope === 'group' ? 'Search group reflections...' : 'Search thoughts, prayers, verses...'}
-            className="w-full pl-9 pr-8 py-2 rounded-xl bg-[#161412] border border-white/10 text-sm text-[#F2ECE4] placeholder-[#766C62] focus:outline-none focus:border-[#D8A256]/40"
+            className="w-full pl-9 pr-8 py-2 rounded-xl bg-[#141210] border border-white/20 text-sm text-[#F8F3EC] placeholder-[#9E9386] focus:outline-none focus:border-[#D8A256]/40"
           />
           {search && (
             <button
               type="button"
               onClick={() => setSearch('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#766C62] hover:text-[#F2ECE4] text-lg leading-none"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9E9386] hover:text-[#F8F3EC] text-lg leading-none"
               aria-label="Clear search"
             >
               &times;
@@ -268,8 +268,8 @@ export default function NotesTab({ user, showToast }) {
                 onClick={() => handleSelectFilterCategory('all')}
                 className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap border transition shrink-0 ${
                   selectedCategoryId === 'all'
-                    ? 'bg-[#D4943A]/20 border-[#D8A256]/45 text-[#E8B86D]'
-                    : 'bg-[#161412] border-white/10 text-[#8F8478] hover:text-[#F2ECE4]'
+                    ? 'bg-[#D4943A]/28 border-[#D8A256]/45 text-[#F0C276]'
+                    : 'bg-[#141210] border-white/20 text-[#B2A699] hover:text-[#F8F3EC]'
                 }`}
               >
                 All
@@ -282,8 +282,8 @@ export default function NotesTab({ user, showToast }) {
                     key={cat.id}
                     className={`inline-flex items-center rounded-full border transition shrink-0 ${
                       active
-                        ? 'bg-[#D4943A]/20 border-[#D8A256]/45 text-[#E8B86D]'
-                        : 'bg-[#161412] border-white/10 text-[#8F8478] hover:text-[#F2ECE4]'
+                        ? 'bg-[#D4943A]/28 border-[#D8A256]/45 text-[#F0C276]'
+                        : 'bg-[#141210] border-white/20 text-[#B2A699] hover:text-[#F8F3EC]'
                     }`}
                   >
                     <button
@@ -314,7 +314,7 @@ export default function NotesTab({ user, showToast }) {
               <button
                 type="button"
                 onClick={() => setAddingCategory((v) => !v)}
-                className="px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap border border-dashed border-white/15 text-[#ABA094] hover:border-[#D8A256]/40 hover:text-[#E8B86D] shrink-0"
+                className="px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap border border-dashed border-white/15 text-[#CCC1B5] hover:border-[#D8A256]/40 hover:text-[#F0C276] shrink-0"
               >
                 {addingCategory ? 'Cancel' : '+ Category'}
               </button>
@@ -329,7 +329,7 @@ export default function NotesTab({ user, showToast }) {
                   placeholder="e.g. Spiritual Protein, Education, Leadership..."
                   maxLength={40}
                   autoFocus
-                  className="flex-1 px-3 py-1.5 rounded-xl bg-[#161412] border border-[#D8A256]/35 text-xs text-[#F2ECE4] placeholder-[#766C62] focus:outline-none"
+                  className="flex-1 px-3 py-1.5 rounded-xl bg-[#141210] border border-[#E8B86D]/50 text-xs text-[#F8F3EC] placeholder-[#9E9386] focus:outline-none"
                 />
                 <button
                   type="submit"
@@ -345,9 +345,9 @@ export default function NotesTab({ user, showToast }) {
 
       {/* Pinned Strip */}
       {pinnedNotes.length > 0 && (
-        <div className="mx-4 mb-2 px-3 py-2.5 rounded-xl bg-[#D4943A]/10 border border-[#D8A256]/30 shrink-0">
+        <div className="mx-4 mb-2 px-3 py-2.5 rounded-xl bg-[#D4943A]/10 border border-[#E8B86D]/45 shrink-0">
           <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#E8B86D]">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#F0C276]">
               Pinned ({pinnedNotes.length})
             </span>
           </div>
@@ -355,11 +355,11 @@ export default function NotesTab({ user, showToast }) {
             {pinnedNotes.map((n) => (
               <div
                 key={`pin-${n.id}`}
-                className="flex items-start justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#121110]/60 text-xs text-[#F2ECE4]"
+                className="flex items-start justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#0F0E0D]/60 text-xs text-[#F8F3EC]"
               >
                 <p className="whitespace-pre-wrap break-words leading-snug flex-1">
                   {scope === 'group' && (
-                    <span className="text-[#E8B86D] font-semibold mr-1">{n.author_name}:</span>
+                    <span className="text-[#F0C276] font-semibold mr-1">{n.author_name}:</span>
                   )}
                   {n.content}
                 </p>
@@ -367,7 +367,7 @@ export default function NotesTab({ user, showToast }) {
                   <button
                     type="button"
                     onClick={() => togglePin(n)}
-                    className="text-[#E8B86D] shrink-0 opacity-80 hover:opacity-100"
+                    className="text-[#F0C276] shrink-0 opacity-80 hover:opacity-100"
                     title="Unpin"
                   >
                     &times;
@@ -382,13 +382,13 @@ export default function NotesTab({ user, showToast }) {
       {/* Feed */}
       <div className="flex-1 overflow-y-auto px-4 py-2 space-y-2.5 scrollbar-thin min-h-0">
         {loading && notes.length === 0 ? (
-          <p className="text-center text-sm text-[#766C62] py-10">Loading notes...</p>
+          <p className="text-center text-sm text-[#9E9386] py-10">Loading notes...</p>
         ) : notes.length === 0 ? (
           <div className="text-center py-12 px-4">
-            <p className="font-display text-2xl text-[#ABA094]">
+            <p className="font-display text-2xl text-[#CCC1B5]">
               {scope === 'group' ? 'The table is quiet' : 'A quiet page'}
             </p>
-            <p className="text-sm text-[#766C62] mt-1">
+            <p className="text-sm text-[#9E9386] mt-1">
               {scope === 'group'
                 ? 'Share a thought, verse, or prayer request with the group.'
                 : selectedCategoryId !== 'all'
@@ -407,7 +407,7 @@ export default function NotesTab({ user, showToast }) {
               <React.Fragment key={note.id}>
                 {showDate && (
                   <div className="text-center my-2">
-                    <span className="inline-block text-[11px] font-semibold uppercase tracking-wider text-[#766C62] bg-white/5 px-2.5 py-0.5 rounded-full">
+                    <span className="inline-block text-[11px] font-semibold uppercase tracking-wider text-[#9E9386] bg-white/5 px-2.5 py-0.5 rounded-full">
                       {dateLabel}
                     </span>
                   </div>
@@ -420,18 +420,18 @@ export default function NotesTab({ user, showToast }) {
                         ? 'rounded-2xl rounded-br-sm bg-[#27221D]'
                         : 'rounded-2xl rounded-bl-sm bg-[#1B1815]'
                     } ${
-                      note.is_pinned ? 'border-[#D8A256]/40' : 'border-white/10'
+                      note.is_pinned ? 'border-[#D8A256]/40' : 'border-white/20'
                     }`}
                   >
                     {(scope === 'group' || (scope === 'mine' && (note.is_shared || note.category_name))) && (
                       <div className="flex items-center gap-1.5 flex-wrap mb-1">
                         {scope === 'group' && (
-                          <span className="text-[11px] font-semibold text-[#E8B86D]">
+                          <span className="text-[11px] font-semibold text-[#F0C276]">
                             {isMine ? 'You' : note.author_name}
                           </span>
                         )}
                         {note.is_shared && scope === 'mine' && (
-                          <span className="text-[10px] font-semibold uppercase tracking-wider text-[#E8B86D] bg-[#D4943A]/15 px-1.5 py-0.5 rounded-full">
+                          <span className="text-[10px] font-semibold uppercase tracking-wider text-[#F0C276] bg-[#D4943A]/15 px-1.5 py-0.5 rounded-full">
                             Shared
                           </span>
                         )}
@@ -450,19 +450,19 @@ export default function NotesTab({ user, showToast }) {
                       </div>
                     )}
 
-                    <p className="text-[15px] leading-relaxed whitespace-pre-wrap break-words text-[#F2ECE4]">
+                    <p className="text-[15px] leading-relaxed whitespace-pre-wrap break-words text-[#F8F3EC]">
                       {note.content}
                     </p>
 
                     {taggingNoteId === note.id && isMine && scope === 'mine' && (
-                      <div className="mt-2 pt-2 border-t border-white/10 flex items-center gap-1.5 flex-wrap">
+                      <div className="mt-2 pt-2 border-t border-white/20 flex items-center gap-1.5 flex-wrap">
                         <button
                           type="button"
                           onClick={() => handleAssignNoteCategory(note, null)}
                           className={`px-2 py-0.5 rounded-full text-[11px] border ${
                             !note.category_id
-                              ? 'bg-[#D4943A]/20 border-[#D8A256]/40 text-[#E8B86D]'
-                              : 'border-white/10 text-[#8F8478]'
+                              ? 'bg-[#D4943A]/28 border-[#D8A256]/40 text-[#F0C276]'
+                              : 'border-white/20 text-[#B2A699]'
                           }`}
                         >
                           None
@@ -474,8 +474,8 @@ export default function NotesTab({ user, showToast }) {
                             onClick={() => handleAssignNoteCategory(note, cat.id)}
                             className={`px-2 py-0.5 rounded-full text-[11px] border ${
                               note.category_id === cat.id
-                                ? 'bg-[#D4943A]/20 border-[#D8A256]/40 text-[#E8B86D]'
-                                : 'border-white/10 text-[#ABA094] hover:text-[#F2ECE4]'
+                                ? 'bg-[#D4943A]/28 border-[#D8A256]/40 text-[#F0C276]'
+                                : 'border-white/20 text-[#CCC1B5] hover:text-[#F8F3EC]'
                             }`}
                           >
                             {cat.name}
@@ -484,7 +484,7 @@ export default function NotesTab({ user, showToast }) {
                       </div>
                     )}
 
-                    <div className="flex items-center justify-end gap-2 mt-2 text-[#766C62]">
+                    <div className="flex items-center justify-end gap-2 mt-2 text-[#9E9386]">
                       <span className="text-[11px] mr-auto">{formatTime(note.created_at)}</span>
 
                       {isMine && (
@@ -497,8 +497,8 @@ export default function NotesTab({ user, showToast }) {
                               }
                               className={`text-[11px] px-1.5 py-0.5 rounded transition ${
                                 taggingNoteId === note.id || note.category_id
-                                  ? 'text-[#E8B86D]'
-                                  : 'hover:text-[#F2ECE4]'
+                                  ? 'text-[#F0C276]'
+                                  : 'hover:text-[#F8F3EC]'
                               }`}
                               title="Assign category"
                             >
@@ -511,8 +511,8 @@ export default function NotesTab({ user, showToast }) {
                             onClick={() => toggleShare(note)}
                             className={`text-[11px] px-1.5 py-0.5 rounded transition ${
                               note.is_shared
-                                ? 'text-[#E8B86D] bg-[#D4943A]/15'
-                                : 'hover:text-[#F2ECE4]'
+                                ? 'text-[#F0C276] bg-[#D4943A]/15'
+                                : 'hover:text-[#F8F3EC]'
                             }`}
                             title={note.is_shared ? 'Remove from group board' : 'Share to group'}
                           >
@@ -523,7 +523,7 @@ export default function NotesTab({ user, showToast }) {
                             type="button"
                             onClick={() => togglePin(note)}
                             className={`p-0.5 rounded transition ${
-                              note.is_pinned ? 'text-[#E8B86D]' : 'hover:text-[#F2ECE4]'
+                              note.is_pinned ? 'text-[#F0C276]' : 'hover:text-[#F8F3EC]'
                             }`}
                             title={note.is_pinned ? 'Unpin note' : 'Pin to top'}
                           >
@@ -555,7 +555,7 @@ export default function NotesTab({ user, showToast }) {
       </div>
 
       {/* Composer */}
-      <div className="px-3.5 py-2.5 bg-[#161311]/95 border-t border-white/10 shrink-0">
+      <div className="px-3.5 py-2.5 bg-[#161311]/95 border-t border-white/20 shrink-0">
         {scope === 'mine' && (
           <div className="flex items-center justify-between gap-2 mb-2">
             <button
@@ -563,8 +563,8 @@ export default function NotesTab({ user, showToast }) {
               onClick={() => setShareNew((v) => !v)}
               className={`text-[11px] font-medium px-2.5 py-1 rounded-full border transition shrink-0 ${
                 shareNew
-                  ? 'bg-[#D4943A]/20 border-[#D8A256]/40 text-[#E8B86D]'
-                  : 'bg-transparent border-white/10 text-[#8F8478]'
+                  ? 'bg-[#D4943A]/28 border-[#D8A256]/40 text-[#F0C276]'
+                  : 'bg-transparent border-white/20 text-[#B2A699]'
               }`}
             >
               {shareNew ? 'Posting to My Notes + Group' : '+ Share to Group'}
@@ -574,7 +574,7 @@ export default function NotesTab({ user, showToast }) {
               <select
                 value={draftCategoryId}
                 onChange={(e) => setDraftCategoryId(e.target.value)}
-                className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-[#121110] border border-white/10 text-[#ABA094] focus:outline-none focus:border-[#D8A256]/40 max-w-[160px]"
+                className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-[#0F0E0D] border border-white/20 text-[#CCC1B5] focus:outline-none focus:border-[#D8A256]/40 max-w-[160px]"
                 aria-label="Note category"
               >
                 <option value="">No Category</option>
@@ -604,7 +604,7 @@ export default function NotesTab({ user, showToast }) {
                 ? 'Post an encouragement or prayer request...'
                 : 'Capture a thought, prayer, or word...'
             }
-            className="flex-1 min-h-[40px] max-h-28 resize-none px-3.5 py-2 rounded-2xl bg-[#121110] border border-white/10 text-sm text-[#F2ECE4] placeholder-[#766C62] focus:outline-none focus:border-[#D8A256]/45"
+            className="flex-1 min-h-[40px] max-h-28 resize-none px-3.5 py-2 rounded-2xl bg-[#0F0E0D] border border-white/20 text-sm text-[#F8F3EC] placeholder-[#9E9386] focus:outline-none focus:border-[#D8A256]/45"
           />
           <button
             type="submit"

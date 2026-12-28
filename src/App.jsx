@@ -128,7 +128,7 @@ export default function App() {
 
   if (booting) {
     return (
-      <div className="h-dvh flex items-center justify-center bg-[#121110] text-[#E8B86D] font-display text-2xl">
+      <div className="h-dvh flex items-center justify-center bg-[#0F0E0D] text-[#F0C276] font-display text-2xl">
         Whiskey &amp; the Word
       </div>
     );
@@ -151,14 +151,14 @@ export default function App() {
   const currentDay = user.reminder_times?.current_day || 1;
 
   return (
-    <div className="relative h-dvh w-full bg-[#121110] overflow-hidden">
+    <div className="relative h-dvh w-full bg-[#0F0E0D] overflow-hidden">
       <div className="ambient-glow fixed -top-28 left-1/2 -translate-x-1/2 w-[560px] h-[340px] pointer-events-none" />
 
-      <div className="relative z-10 flex flex-col h-full max-w-[520px] mx-auto bg-gradient-to-b from-[#181512]/80 to-[#121110]/95 sm:border-x sm:border-white/10">
+      <div className="relative z-10 flex flex-col h-full max-w-[520px] mx-auto bg-gradient-to-b from-[#181512]/80 to-[#121110]/95 sm:border-x sm:border-white/20">
         {/* Header */}
-        <header className="pt-safe px-4 pb-3 flex items-center justify-between border-b border-white/10 bg-[#121110]/85 backdrop-blur-md shrink-0">
+        <header className="pt-safe px-4 pb-3 flex items-center justify-between border-b border-white/20 bg-[#0F0E0D]/85 backdrop-blur-md shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[#D4943A]/15 border border-[#D8A256]/30 text-[#E8B86D] flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-[#D4943A]/15 border border-[#E8B86D]/45 text-[#F0C276] flex items-center justify-center shrink-0">
               <svg viewBox="0 0 28 28" fill="none" className="w-5 h-5">
                 <path d="M14 2.5V7M11.75 4.75H16.25" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
                 <path d="M9.5 9.5H18.5L17.4 17.5C17.3 18.4 16.5 19 15.6 19H12.4C11.5 19 10.7 18.4 10.6 17.5L9.5 9.5Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
@@ -167,10 +167,10 @@ export default function App() {
               </svg>
             </div>
             <div>
-              <h1 className="font-display text-2xl font-semibold leading-none text-[#F2ECE4]">
+              <h1 className="font-display text-2xl font-semibold leading-none text-[#F8F3EC]">
                 Whiskey &amp; the Word
               </h1>
-              <p className="text-[11px] uppercase tracking-[0.08em] text-[#766C62] mt-0.5">
+              <p className="text-[11px] uppercase tracking-[0.08em] text-[#9E9386] mt-0.5">
                 {SUBTITLES[activeTab]}
               </p>
             </div>
@@ -180,11 +180,11 @@ export default function App() {
             <button
               type="button"
               onClick={() => setGroupsModalOpen(true)}
-              className="relative flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-[#E4DDD3] hover:border-[#D8A256]/40 max-w-[130px]"
+              className="relative flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-white/5 border border-white/20 text-[#E4DDD3] hover:border-[#D8A256]/40 max-w-[130px]"
               title="Switch or manage groups"
             >
               <span className="truncate">{activeGroup ? activeGroup.name : 'Join Group'}</span>
-              <span className="text-[10px] text-[#8F8478]">▾</span>
+              <span className="text-[10px] text-[#B2A699]">▾</span>
               {activeGroup?.pending_count > 0 && (
                 <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
               )}
@@ -192,7 +192,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setActiveTab('reminders')}
-              className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#D4943A]/15 border border-[#D8A256]/30 text-[#E8B86D]"
+              className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#D4943A]/15 border border-[#E8B86D]/45 text-[#F0C276]"
             >
               Day {currentDay}/7
             </button>
@@ -229,7 +229,7 @@ export default function App() {
         </main>
 
         {/* Bottom 4-Tab Nav */}
-        <nav className="pb-safe grid grid-cols-4 h-[68px] bg-[#121110]/95 border-t border-white/10 backdrop-blur-md shrink-0">
+        <nav className="pb-safe grid grid-cols-4 h-[68px] bg-[#0F0E0D]/95 border-t border-white/20 backdrop-blur-md shrink-0">
           {[
             {
               id: 'notes',
@@ -278,7 +278,7 @@ export default function App() {
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
                 className={`relative flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition ${
-                  active ? 'text-[#E8B86D]' : 'text-[#766C62]'
+                  active ? 'text-[#F0C276]' : 'text-[#9E9386]'
                 }`}
               >
                 {active && (
@@ -315,7 +315,7 @@ export default function App() {
 
       {/* Toast */}
       {toast && (
-        <div className="fixed left-1/2 -translate-x-1/2 bottom-20 z-50 px-4 py-2 rounded-full bg-[#2B241D] border border-[#D8A256]/40 text-xs font-medium text-[#F2ECE4] shadow-2xl whitespace-nowrap">
+        <div className="fixed left-1/2 -translate-x-1/2 bottom-20 z-50 px-4 py-2 rounded-full bg-[#2B241D] border border-[#D8A256]/40 text-xs font-medium text-[#F8F3EC] shadow-2xl whitespace-nowrap">
           {toast}
         </div>
       )}

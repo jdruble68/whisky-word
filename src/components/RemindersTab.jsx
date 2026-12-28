@@ -175,17 +175,17 @@ export default function RemindersTab({ user, setUser, activeVerse, onLogout, sho
   return (
     <div className="h-full overflow-y-auto px-4 py-3.5 pb-6 space-y-3.5 scrollbar-thin">
       {/* Current Plan Day */}
-      <div className="bg-[#1F1B18] border border-white/10 rounded-2xl p-4 shadow-lg">
+      <div className="bg-[#24201C] border border-white/20 rounded-2xl p-4 shadow-lg">
         <div className="flex items-center justify-between mb-1.5">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#E8B86D]">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#F0C276]">
             Current Plan Day
           </span>
-          <span className="text-[11px] font-semibold text-[#E8B86D] bg-[#D4943A]/15 border border-[#D8A256]/30 px-2.5 py-0.5 rounded-full">
+          <span className="text-[11px] font-semibold text-[#F0C276] bg-[#D4943A]/15 border border-[#E8B86D]/45 px-2.5 py-0.5 rounded-full">
             {plan.reps}x today
           </span>
         </div>
 
-        <p className="text-xs text-[#ABA094] mb-3">
+        <p className="text-xs text-[#CCC1B5] mb-3">
           {activeVerse
             ? `Active verse: ${activeVerse.reference}`
             : 'Reminders follow your current day on the 7-day plan.'}
@@ -200,7 +200,7 @@ export default function RemindersTab({ user, setUser, activeVerse, onLogout, sho
               className={`py-2 rounded-xl text-xs font-semibold border transition ${
                 Number(settings.current_day) === item.day
                   ? 'bg-gradient-to-br from-[#E2A852] to-[#C68029] border-transparent text-[#16120E]'
-                  : 'bg-[#161412] border-white/10 text-[#ABA094]'
+                  : 'bg-[#141210] border-white/20 text-[#CCC1B5]'
               }`}
             >
               {item.day}
@@ -208,17 +208,17 @@ export default function RemindersTab({ user, setUser, activeVerse, onLogout, sho
           ))}
         </div>
 
-        <div className="text-[11px] text-[#766C62] space-y-0.5 pt-2.5 border-t border-white/5">
-          <p><strong className="text-[#ABA094]">Days 1–2:</strong> Morning, Midday, Evening (3x)</p>
-          <p><strong className="text-[#ABA094]">Days 3–4:</strong> Morning, Evening (2x)</p>
-          <p><strong className="text-[#ABA094]">Days 5–7:</strong> Morning (1x)</p>
+        <div className="text-[11px] text-[#9E9386] space-y-0.5 pt-2.5 border-t border-white/15">
+          <p><strong className="text-[#CCC1B5]">Days 1–2:</strong> Morning, Midday, Evening (3x)</p>
+          <p><strong className="text-[#CCC1B5]">Days 3–4:</strong> Morning, Evening (2x)</p>
+          <p><strong className="text-[#CCC1B5]">Days 5–7:</strong> Morning (1x)</p>
         </div>
       </div>
 
       {/* Reminder Times */}
-      <div className="bg-[#1F1B18] border border-white/10 rounded-2xl p-4 shadow-lg">
+      <div className="bg-[#24201C] border border-white/20 rounded-2xl p-4 shadow-lg">
         <div className="flex items-center justify-between mb-3">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#E8B86D]">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#F0C276]">
             Daily Reminder Times
           </span>
           <label className="relative inline-flex items-center cursor-pointer">
@@ -239,15 +239,15 @@ export default function RemindersTab({ user, setUser, activeVerse, onLogout, sho
             return (
               <div
                 key={slot}
-                className={`flex items-center justify-between px-3 py-2.5 rounded-xl bg-[#161412] border transition ${
+                className={`flex items-center justify-between px-3 py-2.5 rounded-xl bg-[#141210] border transition ${
                   activeToday
-                    ? 'border-[#D8A256]/35 opacity-100'
-                    : 'border-white/5 opacity-45'
+                    ? 'border-[#E8B86D]/50 opacity-100'
+                    : 'border-white/15 opacity-45'
                 }`}
               >
                 <div>
-                  <p className="text-sm font-semibold text-[#F2ECE4]">{label}</p>
-                  <p className={`text-[11px] ${activeToday ? 'text-[#E8B86D]' : 'text-[#766C62]'}`}>
+                  <p className="text-sm font-semibold text-[#F8F3EC]">{label}</p>
+                  <p className={`text-[11px] ${activeToday ? 'text-[#F0C276]' : 'text-[#9E9386]'}`}>
                     {activeToday ? `Active on Day ${settings.current_day}` : `Resting on Day ${settings.current_day}`}
                   </p>
                 </div>
@@ -255,7 +255,7 @@ export default function RemindersTab({ user, setUser, activeVerse, onLogout, sho
                   type="time"
                   value={settings[slot]}
                   onChange={(e) => saveSettings({ ...settings, [slot]: e.target.value })}
-                  className="px-2.5 py-1.5 rounded-lg bg-[#1F1B18] border border-white/10 text-sm text-[#F2ECE4]"
+                  className="px-2.5 py-1.5 rounded-lg bg-[#24201C] border border-white/20 text-sm text-[#F8F3EC]"
                 />
               </div>
             );
@@ -263,13 +263,13 @@ export default function RemindersTab({ user, setUser, activeVerse, onLogout, sho
         </div>
 
         <div className="mt-3">
-          <label className="block text-[11px] font-medium text-[#ABA094] mb-1">
+          <label className="block text-[11px] font-medium text-[#CCC1B5] mb-1">
             Timezone
           </label>
           <select
             value={settings.timezone}
             onChange={(e) => saveSettings({ ...settings, timezone: e.target.value })}
-            className="w-full px-3 py-2 rounded-xl bg-[#161412] border border-white/10 text-sm text-[#F2ECE4]"
+            className="w-full px-3 py-2 rounded-xl bg-[#141210] border border-white/20 text-sm text-[#F8F3EC]"
           >
             {TIMEZONES.map((tz) => (
               <option key={tz} value={tz}>{tz}</option>
@@ -278,8 +278,8 @@ export default function RemindersTab({ user, setUser, activeVerse, onLogout, sho
         </div>
 
         {/* Web Push Controls */}
-        <div className="mt-4 pt-3.5 border-t border-white/5">
-          <div className="flex items-center gap-2 text-xs text-[#ABA094] mb-3">
+        <div className="mt-4 pt-3.5 border-t border-white/15">
+          <div className="flex items-center gap-2 text-xs text-[#CCC1B5] mb-3">
             <span
               className={`w-2 h-2 rounded-full ${
                 hasPush ? 'bg-[#79A87D]' : vapid.configured ? 'bg-[#D4943A]' : 'bg-[#766C62]'
@@ -306,7 +306,7 @@ export default function RemindersTab({ user, setUser, activeVerse, onLogout, sho
                   type="button"
                   disabled={busyPush}
                   onClick={handleDisablePush}
-                  className="px-4 py-2.5 rounded-xl text-xs font-medium border border-white/15 text-[#ABA094] hover:text-[#F2ECE4]"
+                  className="px-4 py-2.5 rounded-xl text-xs font-medium border border-white/15 text-[#CCC1B5] hover:text-[#F8F3EC]"
                 >
                   Disable
                 </button>
@@ -323,27 +323,27 @@ export default function RemindersTab({ user, setUser, activeVerse, onLogout, sho
             )}
           </div>
 
-          <p className="text-[11px] text-[#766C62] mt-2.5 leading-relaxed">
+          <p className="text-[11px] text-[#9E9386] mt-2.5 leading-relaxed">
             On iPhone, add this app to your Home Screen via Safari before enabling Web Push.
           </p>
         </div>
       </div>
 
       {/* Account Info */}
-      <div className="bg-[#1F1B18] border border-white/10 rounded-2xl p-4 space-y-3 shadow-lg">
+      <div className="bg-[#24201C] border border-white/20 rounded-2xl p-4 space-y-3 shadow-lg">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#E8B86D]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#F0C276]">
               Account Info
             </p>
             <div className="flex items-center gap-2 mt-1">
-              <p className="text-sm font-semibold text-[#F2ECE4]">{user.name}</p>
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-[#E8B86D] bg-[#D4943A]/15 border border-[#D8A256]/30 px-1.5 py-0.5 rounded-full">
+              <p className="text-sm font-semibold text-[#F8F3EC]">{user.name}</p>
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-[#F0C276] bg-[#D4943A]/15 border border-[#E8B86D]/45 px-1.5 py-0.5 rounded-full">
                 {user.is_admin ? 'Admin' : 'Member'}
               </span>
             </div>
             {user.created_at && (
-              <p className="text-[11px] text-[#766C62] mt-0.5">
+              <p className="text-[11px] text-[#9E9386] mt-0.5">
                 Joined {new Date(user.created_at).toLocaleDateString()}
               </p>
             )}
@@ -351,7 +351,7 @@ export default function RemindersTab({ user, setUser, activeVerse, onLogout, sho
           <button
             type="button"
             onClick={onLogout}
-            className="px-3.5 py-1.5 rounded-xl text-xs font-medium border border-white/15 text-[#ABA094] hover:border-[#D8A256]/40 hover:text-[#E8B86D]"
+            className="px-3.5 py-1.5 rounded-xl text-xs font-medium border border-white/15 text-[#CCC1B5] hover:border-[#D8A256]/40 hover:text-[#F0C276]"
           >
             Switch Profile
           </button>
@@ -360,12 +360,12 @@ export default function RemindersTab({ user, setUser, activeVerse, onLogout, sho
 
       {/* Admin: Group Members Overview */}
       {user.is_admin && (
-        <div className="bg-[#1F1B18] border border-[#D8A256]/25 rounded-2xl p-4 shadow-lg">
+        <div className="bg-[#24201C] border border-[#E8B86D]/40 rounded-2xl p-4 shadow-lg">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#E8B86D]">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#F0C276]">
               Group Members ({members.length})
             </span>
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#E8B86D] bg-[#D4943A]/15 border border-[#D8A256]/30 px-1.5 py-0.5 rounded-full">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#F0C276] bg-[#D4943A]/15 border border-[#E8B86D]/45 px-1.5 py-0.5 rounded-full">
               Admin
             </span>
           </div>
@@ -374,13 +374,13 @@ export default function RemindersTab({ user, setUser, activeVerse, onLogout, sho
             {members.map((m) => (
               <div
                 key={m.id}
-                className="px-3 py-2.5 rounded-xl bg-[#161412] border border-white/5 space-y-1.5"
+                className="px-3 py-2.5 rounded-xl bg-[#141210] border border-white/15 space-y-1.5"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-sm font-semibold text-[#F2ECE4] truncate">{m.name}</span>
+                    <span className="text-sm font-semibold text-[#F8F3EC] truncate">{m.name}</span>
                     {m.is_admin && (
-                      <span className="text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-[#D4943A]/15 text-[#E8B86D]">
+                      <span className="text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-[#D4943A]/15 text-[#F0C276]">
                         Admin
                       </span>
                     )}
@@ -390,12 +390,12 @@ export default function RemindersTab({ user, setUser, activeVerse, onLogout, sho
                       </span>
                     )}
                   </div>
-                  <span className="text-[11px] text-[#ABA094] shrink-0">
+                  <span className="text-[11px] text-[#CCC1B5] shrink-0">
                     Day {m.reminder_times?.current_day || 1}/7
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 text-[11px] text-[#766C62]">
+                <div className="flex items-center justify-between gap-2 text-[11px] text-[#9E9386]">
                   <span>
                     Joined {new Date(m.created_at).toLocaleDateString()} · {m.has_push ? 'Push ON' : 'Push off'}
                   </span>
@@ -404,7 +404,7 @@ export default function RemindersTab({ user, setUser, activeVerse, onLogout, sho
                       <button
                         type="button"
                         onClick={() => handleUnlockMember(m)}
-                        className="text-[#E8B86D] hover:underline"
+                        className="text-[#F0C276] hover:underline"
                       >
                         Unlock
                       </button>
@@ -415,7 +415,7 @@ export default function RemindersTab({ user, setUser, activeVerse, onLogout, sho
                         setResetPinTarget(m);
                         setNewMemberPin('');
                       }}
-                      className="text-[#ABA094] hover:text-[#E8B86D]"
+                      className="text-[#CCC1B5] hover:text-[#F0C276]"
                     >
                       Reset PIN
                     </button>
@@ -424,14 +424,14 @@ export default function RemindersTab({ user, setUser, activeVerse, onLogout, sho
                         <button
                           type="button"
                           onClick={() => handleToggleAdmin(m)}
-                          className="text-[#E8B86D] hover:underline"
+                          className="text-[#F0C276] hover:underline"
                         >
                           {m.is_admin ? 'Remove Admin' : 'Make Admin'}
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDeleteMember(m)}
-                          className="text-[#766C62] hover:text-[#E07A6A]"
+                          className="text-[#9E9386] hover:text-[#E07A6A]"
                         >
                           Remove
                         </button>
@@ -444,9 +444,9 @@ export default function RemindersTab({ user, setUser, activeVerse, onLogout, sho
           </div>
 
           {resetPinTarget && (
-            <form onSubmit={handleResetMemberPin} className="mt-3 pt-3 border-t border-white/10 space-y-2">
-              <p className="text-xs text-[#ABA094]">
-                Set a new 4-digit PIN for <strong className="text-[#F2ECE4]">{resetPinTarget.name}</strong>:
+            <form onSubmit={handleResetMemberPin} className="mt-3 pt-3 border-t border-white/20 space-y-2">
+              <p className="text-xs text-[#CCC1B5]">
+                Set a new 4-digit PIN for <strong className="text-[#F8F3EC]">{resetPinTarget.name}</strong>:
               </p>
               <div className="flex gap-2">
                 <input
@@ -456,7 +456,7 @@ export default function RemindersTab({ user, setUser, activeVerse, onLogout, sho
                   value={newMemberPin}
                   onChange={(e) => setNewMemberPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
                   placeholder="1234"
-                  className="w-28 px-3 py-1.5 rounded-lg bg-[#121110] border border-white/10 text-sm text-center tracking-[0.35em] text-[#F2ECE4]"
+                  className="w-28 px-3 py-1.5 rounded-lg bg-[#0F0E0D] border border-white/20 text-sm text-center tracking-[0.35em] text-[#F8F3EC]"
                 />
                 <button
                   type="submit"
@@ -467,7 +467,7 @@ export default function RemindersTab({ user, setUser, activeVerse, onLogout, sho
                 <button
                   type="button"
                   onClick={() => setResetPinTarget(null)}
-                  className="px-2.5 py-1.5 rounded-lg text-xs text-[#766C62]"
+                  className="px-2.5 py-1.5 rounded-lg text-xs text-[#9E9386]"
                 >
                   Cancel
                 </button>

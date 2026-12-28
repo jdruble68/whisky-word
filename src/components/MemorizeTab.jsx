@@ -338,14 +338,14 @@ export default function MemorizeTab({
   return (
     <div className="h-full overflow-y-auto px-4 py-3.5 pb-6 space-y-3.5 scrollbar-thin">
       {/* Group vs Personal Verse Switcher */}
-      <div className="grid grid-cols-2 gap-1 bg-[#161412] p-1 rounded-xl border border-white/10">
+      <div className="grid grid-cols-2 gap-1 bg-[#141210] p-1 rounded-xl border border-white/20">
         <button
           type="button"
           onClick={() => setVerseScope('group')}
           className={`py-1.5 rounded-lg text-xs font-semibold transition ${
             verseScope === 'group'
-              ? 'bg-[#D4943A]/20 text-[#E8B86D] border border-[#D8A256]/30'
-              : 'text-[#8F8478]'
+              ? 'bg-[#D4943A]/28 text-[#F0C276] border border-[#E8B86D]/45'
+              : 'text-[#B2A699]'
           }`}
         >
           Group Verse
@@ -355,8 +355,8 @@ export default function MemorizeTab({
           onClick={() => setVerseScope('personal')}
           className={`py-1.5 rounded-lg text-xs font-semibold transition ${
             verseScope === 'personal'
-              ? 'bg-[#D4943A]/20 text-[#E8B86D] border border-[#D8A256]/30'
-              : 'text-[#8F8478]'
+              ? 'bg-[#D4943A]/28 text-[#F0C276] border border-[#E8B86D]/45'
+              : 'text-[#B2A699]'
           }`}
         >
           My Verse
@@ -365,23 +365,23 @@ export default function MemorizeTab({
 
       {/* Search & Set Verse (Admin for Group, Everyone for Personal) */}
       {canEditCurrentScope && (
-        <div className="bg-[#1F1B18] border border-white/10 rounded-2xl p-4 shadow-lg">
+        <div className="bg-[#24201C] border border-white/20 rounded-2xl p-4 shadow-lg">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#E8B86D]">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#F0C276]">
               {verseScope === 'personal'
                 ? 'Choose Your Personal Verse'
                 : 'Assign Group Verse of the Week'}
             </span>
             <div className="flex items-center gap-2">
               {verseScope === 'group' && isAdmin && (
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#E8B86D] bg-[#D4943A]/15 border border-[#D8A256]/30 px-1.5 py-0.5 rounded-full">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#F0C276] bg-[#D4943A]/15 border border-[#E8B86D]/45 px-1.5 py-0.5 rounded-full">
                   Admin
                 </span>
               )}
               <button
                 type="button"
                 onClick={() => openPasteModal(query, translation.toUpperCase(), '')}
-                className="text-[11px] font-medium text-[#E8B86D] hover:underline"
+                className="text-[11px] font-medium text-[#F0C276] hover:underline"
               >
                 + Paste
               </button>
@@ -400,12 +400,12 @@ export default function MemorizeTab({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search e.g. Proverbs 27:17"
-              className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[#161412] border border-white/10 text-sm text-[#F2ECE4] placeholder-[#766C62] focus:outline-none focus:border-[#D8A256]/45"
+              className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[#141210] border border-white/20 text-sm text-[#F8F3EC] placeholder-[#9E9386] focus:outline-none focus:border-[#D8A256]/45"
             />
             <select
               value={translation}
               onChange={(e) => setTranslation(e.target.value)}
-              className="px-2 py-2 rounded-xl bg-[#161412] border border-white/10 text-xs font-semibold text-[#E8B86D] focus:outline-none"
+              className="px-2 py-2 rounded-xl bg-[#141210] border border-white/20 text-xs font-semibold text-[#F0C276] focus:outline-none"
             >
               <option value="bsb">BSB</option>
               <option value="web">WEB</option>
@@ -432,8 +432,8 @@ export default function MemorizeTab({
                   key={chip.id}
                   className={`inline-flex items-center rounded-full border transition ${
                     editingChips
-                      ? 'bg-[#D4943A]/10 border-[#D8A256]/35 text-[#E8B86D]'
-                      : 'bg-white/[0.04] border-white/10 text-[#ABA094] hover:border-[#D8A256]/40 hover:text-[#E8B86D]'
+                      ? 'bg-[#D4943A]/10 border-[#E8B86D]/50 text-[#F0C276]'
+                      : 'bg-[#2E2822] border-white/20 text-[#CCC1B5] hover:border-[#D8A256]/40 hover:text-[#F0C276]'
                   }`}
                 >
                   <button
@@ -464,7 +464,7 @@ export default function MemorizeTab({
               <button
                 type="button"
                 onClick={() => setEditingChips((v) => !v)}
-                className="text-[11px] px-2 py-1 rounded-full text-[#766C62] hover:text-[#E8B86D] transition"
+                className="text-[11px] px-2 py-1 rounded-full text-[#9E9386] hover:text-[#F0C276] transition"
               >
                 {editingChips ? 'Done' : 'Edit'}
               </button>
@@ -477,11 +477,11 @@ export default function MemorizeTab({
                   value={newChipRef}
                   onChange={(e) => setNewChipRef(e.target.value)}
                   placeholder="Add quick-pick (e.g. Colossians 3:17)"
-                  className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-[#161412] border border-white/10 text-xs text-[#F2ECE4] placeholder-[#766C62] focus:outline-none focus:border-[#D8A256]/45"
+                  className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-[#141210] border border-white/20 text-xs text-[#F8F3EC] placeholder-[#9E9386] focus:outline-none focus:border-[#D8A256]/45"
                 />
                 <button
                   type="submit"
-                  className="px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-[#D4943A]/20 border border-[#D8A256]/35 text-[#E8B86D]"
+                  className="px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-[#D4943A]/28 border border-[#E8B86D]/50 text-[#F0C276]"
                 >
                   + Add
                 </button>
@@ -498,17 +498,17 @@ export default function MemorizeTab({
       {/* Verse Active Recall Card */}
       {activeVerse ? (
         <>
-          <div className="bg-gradient-to-b from-[#25201B] to-[#1C1916] border border-[#D8A256]/25 rounded-2xl p-4 shadow-xl">
+          <div className="bg-gradient-to-b from-[#2C251E] to-[#211C17] border border-[#E8B86D]/40 rounded-2xl p-4 shadow-xl">
             <div className="flex items-start justify-between mb-3 gap-2">
               <div>
-                <h2 className="font-display text-3xl font-semibold text-[#E8B86D] leading-tight">
+                <h2 className="font-display text-3xl font-semibold text-[#F0C276] leading-tight">
                   {activeVerse.reference}
                 </h2>
                 <div className="flex items-center gap-2 mt-0.5">
-                  <span className="text-[11px] uppercase tracking-widest text-[#766C62] font-semibold">
+                  <span className="text-[11px] uppercase tracking-widest text-[#9E9386] font-semibold">
                     {activeVerse.translation}
                   </span>
-                  <span className="text-[10px] text-[#ABA094] bg-white/5 px-2 py-0.5 rounded-full">
+                  <span className="text-[10px] text-[#CCC1B5] bg-white/5 px-2 py-0.5 rounded-full">
                     {verseScope === 'personal' ? 'Personal Verse' : 'Weekly Group Verse'}
                   </span>
                 </div>
@@ -518,7 +518,7 @@ export default function MemorizeTab({
                   <button
                     type="button"
                     onClick={openEditActiveVerse}
-                    className="text-[11px] font-medium text-[#E8B86D] hover:underline transition"
+                    className="text-[11px] font-medium text-[#F0C276] hover:underline transition"
                   >
                     Edit
                   </button>
@@ -527,7 +527,7 @@ export default function MemorizeTab({
                   <button
                     type="button"
                     onClick={handleClearPersonal}
-                    className="text-[11px] text-[#766C62] hover:text-[#E07A6A] transition"
+                    className="text-[11px] text-[#9E9386] hover:text-[#E07A6A] transition"
                   >
                     Clear
                   </button>
@@ -535,7 +535,7 @@ export default function MemorizeTab({
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-1 bg-[#161412] p-1 rounded-xl border border-white/10 mb-4">
+            <div className="grid grid-cols-3 gap-1 bg-[#141210] p-1 rounded-xl border border-white/20 mb-4">
               {[
                 { id: 'full', label: 'Full' },
                 { id: 'first-letter', label: 'First Letter' },
@@ -550,8 +550,8 @@ export default function MemorizeTab({
                   }}
                   className={`py-1.5 rounded-lg text-xs font-medium transition ${
                     mode === item.id
-                      ? 'bg-[#D4943A]/20 text-[#E8B86D] border border-[#D8A256]/35 font-semibold'
-                      : 'text-[#ABA094]'
+                      ? 'bg-[#D4943A]/28 text-[#F0C276] border border-[#E8B86D]/50 font-semibold'
+                      : 'text-[#CCC1B5]'
                   }`}
                 >
                   {item.label}
@@ -564,7 +564,7 @@ export default function MemorizeTab({
                 className={`font-serif-verse w-full transition duration-200 ${
                   mode === 'first-letter'
                     ? 'text-[19px] tracking-[0.08em] leading-loose text-[#E7DCCB]'
-                    : 'text-[20px] leading-relaxed text-[#F2ECE4]'
+                    : 'text-[20px] leading-relaxed text-[#F8F3EC]'
                 } ${
                   mode === 'hidden' && !peeking ? 'blur-md opacity-15 select-none pointer-events-none' : ''
                 }`}
@@ -574,13 +574,13 @@ export default function MemorizeTab({
 
               {mode === 'hidden' && !peeking && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 text-center">
-                  <p className="font-display italic text-xl text-[#ABA094]">
+                  <p className="font-display italic text-xl text-[#CCC1B5]">
                     Recite from cold memory
                   </p>
                   <button
                     type="button"
                     onClick={() => setPeeking(true)}
-                    className="px-4 py-1.5 rounded-full text-xs font-semibold bg-[#D4943A]/20 border border-[#D8A256]/40 text-[#E8B86D]"
+                    className="px-4 py-1.5 rounded-full text-xs font-semibold bg-[#D4943A]/28 border border-[#D8A256]/40 text-[#F0C276]"
                   >
                     Tap to Peek
                   </button>
@@ -592,7 +592,7 @@ export default function MemorizeTab({
               <button
                 type="button"
                 onClick={() => setPeeking(false)}
-                className="mt-3 text-xs text-[#E8B86D] underline underline-offset-4 block mx-auto"
+                className="mt-3 text-xs text-[#F0C276] underline underline-offset-4 block mx-auto"
               >
                 Hide again
               </button>
@@ -600,25 +600,25 @@ export default function MemorizeTab({
           </div>
 
           {/* 7-Day Spaced Repetition Tracker */}
-          <div className="bg-[#1F1B18] border border-white/10 rounded-2xl p-4 shadow-lg">
+          <div className="bg-[#24201C] border border-white/20 rounded-2xl p-4 shadow-lg">
             <div className="flex items-center justify-between mb-1">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#E8B86D]">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#F0C276]">
                 7-Day Spaced Repetition
               </span>
               <button
                 type="button"
                 onClick={handleReset}
-                className="text-xs text-[#766C62] hover:text-[#E8B86D] transition"
+                className="text-xs text-[#9E9386] hover:text-[#F0C276] transition"
               >
                 Reset
               </button>
             </div>
 
-            <p className="text-xs text-[#ABA094] mb-3">
+            <p className="text-xs text-[#CCC1B5] mb-3">
               {completedTotal} of {TOTAL_WEEK_REPS} repetitions completed
             </p>
 
-            <div className="h-1.5 rounded-full bg-[#161412] overflow-hidden mb-3.5">
+            <div className="h-1.5 rounded-full bg-[#141210] overflow-hidden mb-3.5">
               <div
                 className="h-full bg-gradient-to-r from-[#B87524] to-[#E8B86D] rounded-full transition-all duration-300"
                 style={{ width: `${progressPct}%` }}
@@ -638,8 +638,8 @@ export default function MemorizeTab({
                       isCurrent
                         ? 'bg-[#D4943A]/10 border-[#D8A256]/40'
                         : isComplete
-                        ? 'bg-[#161412] border-[#79A87D]/35'
-                        : 'bg-[#161412] border-white/10'
+                        ? 'bg-[#141210] border-[#79A87D]/35'
+                        : 'bg-[#141210] border-white/20'
                     }`}
                   >
                     <button
@@ -647,12 +647,12 @@ export default function MemorizeTab({
                       onClick={() => onSelectDay(day)}
                       className="flex items-center gap-2 text-left"
                     >
-                      <span className="text-sm font-semibold text-[#F2ECE4]">Day {day}</span>
+                      <span className="text-sm font-semibold text-[#F8F3EC]">Day {day}</span>
                       <span
                         className={`text-[11px] px-2 py-0.5 rounded-full ${
                           isCurrent
-                            ? 'bg-[#D4943A]/20 text-[#E8B86D]'
-                            : 'bg-white/5 text-[#766C62]'
+                            ? 'bg-[#D4943A]/28 text-[#F0C276]'
+                            : 'bg-white/5 text-[#9E9386]'
                         }`}
                       >
                         {reps}x
@@ -688,11 +688,11 @@ export default function MemorizeTab({
           </div>
         </>
       ) : (
-        <div className="bg-[#1F1B18] border border-white/10 rounded-2xl p-6 text-center">
-          <p className="font-display text-2xl text-[#ABA094]">
+        <div className="bg-[#24201C] border border-white/20 rounded-2xl p-6 text-center">
+          <p className="font-display text-2xl text-[#CCC1B5]">
             {verseScope === 'personal' ? 'Pick your own verse' : 'No group verse assigned yet'}
           </p>
-          <p className="text-xs text-[#766C62] mt-1">
+          <p className="text-xs text-[#9E9386] mt-1">
             {verseScope === 'personal'
               ? 'Search above or tap + Paste to memorize a personal passage alongside the group verse.'
               : 'Use "My Verse" to study your own passage anytime.'}
@@ -702,16 +702,16 @@ export default function MemorizeTab({
 
       {/* Past / Saved Verses History */}
       {history.length > 0 && (
-        <div className="bg-[#1F1B18] border border-white/10 rounded-2xl p-4 shadow-lg">
+        <div className="bg-[#24201C] border border-white/20 rounded-2xl p-4 shadow-lg">
           <button
             type="button"
             onClick={() => setShowHistory((v) => !v)}
             className="w-full flex items-center justify-between text-left"
           >
-            <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#E8B86D]">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#F0C276]">
               {verseScope === 'personal' ? 'My Verse History' : 'Group Verse History'} ({history.length})
             </span>
-            <span className="text-xs text-[#766C62]">
+            <span className="text-xs text-[#9E9386]">
               {showHistory ? 'Hide' : 'Manage'}
             </span>
           </button>
@@ -721,20 +721,20 @@ export default function MemorizeTab({
               {history.map((item) => (
                 <div
                   key={item.id}
-                  className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#161412] border ${
-                    item.is_active ? 'border-[#D8A256]/35' : 'border-white/5'
+                  className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#141210] border ${
+                    item.is_active ? 'border-[#E8B86D]/50' : 'border-white/15'
                   }`}
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold text-[#F2ECE4] truncate">
+                      <span className="text-sm font-semibold text-[#F8F3EC] truncate">
                         {item.reference}
                       </span>
-                      <span className="text-[10px] text-[#766C62] uppercase font-semibold">
+                      <span className="text-[10px] text-[#9E9386] uppercase font-semibold">
                         {item.translation}
                       </span>
                       {item.is_active && (
-                        <span className="text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-[#D4943A]/15 text-[#E8B86D]">
+                        <span className="text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-[#D4943A]/15 text-[#F0C276]">
                           Active
                         </span>
                       )}
@@ -747,7 +747,7 @@ export default function MemorizeTab({
                         <button
                           type="button"
                           onClick={() => handleActivateHistory(item)}
-                          className="text-[11px] px-2 py-1 rounded-lg bg-[#D4943A]/15 text-[#E8B86D] hover:bg-[#D4943A]/25"
+                          className="text-[11px] px-2 py-1 rounded-lg bg-[#D4943A]/15 text-[#F0C276] hover:bg-[#D4943A]/25"
                         >
                           Use
                         </button>
@@ -755,7 +755,7 @@ export default function MemorizeTab({
                       <button
                         type="button"
                         onClick={() => handleDeleteVerse(item)}
-                        className="p-1 rounded-lg text-[#766C62] hover:text-[#E07A6A] transition"
+                        className="p-1 rounded-lg text-[#9E9386] hover:text-[#E07A6A] transition"
                         title={`Delete ${item.reference}`}
                         aria-label={`Delete ${item.reference}`}
                       >
@@ -780,22 +780,22 @@ export default function MemorizeTab({
             if (e.target === e.currentTarget) setShowPasteModal(false);
           }}
         >
-          <div className="w-full max-w-md bg-[#1F1B18] border border-[#D8A256]/35 rounded-2xl p-4 shadow-2xl">
+          <div className="w-full max-w-md bg-[#24201C] border border-[#E8B86D]/50 rounded-2xl p-4 shadow-2xl">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="font-display text-2xl font-semibold text-[#E8B86D]">
+              <h3 className="font-display text-2xl font-semibold text-[#F0C276]">
                 {editingVerseId ? 'Edit' : 'Paste'} {verseScope === 'group' ? 'Group' : 'Personal'} Verse
               </h3>
               <button
                 type="button"
                 onClick={() => setShowPasteModal(false)}
-                className="text-[#8F8478] hover:text-[#F2ECE4] text-xl leading-none px-1"
+                className="text-[#B2A699] hover:text-[#F8F3EC] text-xl leading-none px-1"
               >
                 &times;
               </button>
             </div>
 
             {pasteNote && (
-              <p className="text-xs text-[#ABA094] bg-[#D4943A]/10 border border-[#D8A256]/25 rounded-xl px-3 py-2 mb-3">
+              <p className="text-xs text-[#CCC1B5] bg-[#D4943A]/10 border border-[#E8B86D]/40 rounded-xl px-3 py-2 mb-3">
                 {pasteNote}
               </p>
             )}
@@ -808,7 +808,7 @@ export default function MemorizeTab({
                   onChange={(e) => setPasteRef(e.target.value)}
                   placeholder="e.g. Ephesians 4:22-24"
                   required
-                  className="flex-1 px-3 py-2 rounded-xl bg-[#161412] border border-white/10 text-sm text-[#F2ECE4] placeholder-[#766C62] focus:outline-none focus:border-[#D8A256]/45"
+                  className="flex-1 px-3 py-2 rounded-xl bg-[#141210] border border-white/20 text-sm text-[#F8F3EC] placeholder-[#9E9386] focus:outline-none focus:border-[#D8A256]/45"
                 />
                 <input
                   type="text"
@@ -816,7 +816,7 @@ export default function MemorizeTab({
                   onChange={(e) => setPasteTrans(e.target.value.toUpperCase())}
                   placeholder="NKJV"
                   maxLength={10}
-                  className="w-20 px-2.5 py-2 rounded-xl bg-[#161412] border border-white/10 text-sm font-semibold text-center text-[#E8B86D] focus:outline-none focus:border-[#D8A256]/45"
+                  className="w-20 px-2.5 py-2 rounded-xl bg-[#141210] border border-white/20 text-sm font-semibold text-center text-[#F0C276] focus:outline-none focus:border-[#D8A256]/45"
                 />
               </div>
 
@@ -826,7 +826,7 @@ export default function MemorizeTab({
                 onChange={(e) => setPasteText(e.target.value)}
                 placeholder="Paste the verse text from Blue Letter Bible or Bible Gateway..."
                 required
-                className="w-full px-3 py-2 rounded-xl bg-[#161412] border border-white/10 text-sm text-[#F2ECE4] placeholder-[#766C62] focus:outline-none focus:border-[#D8A256]/45"
+                className="w-full px-3 py-2 rounded-xl bg-[#141210] border border-white/20 text-sm text-[#F8F3EC] placeholder-[#9E9386] focus:outline-none focus:border-[#D8A256]/45"
               />
 
               <div className="flex justify-end">
@@ -836,7 +836,7 @@ export default function MemorizeTab({
                     setPasteText((prev) => cleanCopiedVerseText(prev));
                     showToast('Cleaned footnote & copy tags');
                   }}
-                  className="text-[11px] text-[#E8B86D] hover:underline"
+                  className="text-[11px] text-[#F0C276] hover:underline"
                 >
                   Clean Blue Letter Bible tags
                 </button>
@@ -846,7 +846,7 @@ export default function MemorizeTab({
                 <button
                   type="button"
                   onClick={() => setShowPasteModal(false)}
-                  className="flex-1 py-2.5 rounded-xl text-xs font-medium border border-white/15 text-[#ABA094]"
+                  className="flex-1 py-2.5 rounded-xl text-xs font-medium border border-white/15 text-[#CCC1B5]"
                 >
                   Cancel
                 </button>

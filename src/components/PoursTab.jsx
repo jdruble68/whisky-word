@@ -22,7 +22,7 @@ function StarRow({ value, onChange, size = 'md' }) {
                 }
               : {})}
             className={`${onChange ? 'cursor-pointer active:scale-90 transition' : ''} ${
-              filled ? 'text-[#E8B86D]' : 'text-white/20'
+              filled ? 'text-[#F0C276]' : 'text-white/20'
             }`}
           >
             <svg viewBox="0 0 20 20" fill="currentColor" className={cls}>
@@ -174,7 +174,7 @@ export default function PoursTab({ user, isGroupAdmin, showToast }) {
               fill="none"
               stroke="currentColor"
               strokeWidth="1.7"
-              className="w-4 h-4 text-[#766C62] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              className="w-4 h-4 text-[#9E9386] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
             >
               <circle cx="9" cy="9" r="5.5" />
               <path d="M13.5 13.5L17 17" strokeLinecap="round" />
@@ -184,7 +184,7 @@ export default function PoursTab({ user, isGroupAdmin, showToast }) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search whiskeys or cocktails..."
-              className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#161412] border border-white/10 text-sm text-[#F2ECE4] placeholder-[#766C62] focus:outline-none focus:border-[#D8A256]/45"
+              className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#141210] border border-white/20 text-sm text-[#F8F3EC] placeholder-[#9E9386] focus:outline-none focus:border-[#D8A256]/45"
             />
           </div>
           <button
@@ -204,8 +204,8 @@ export default function PoursTab({ user, isGroupAdmin, showToast }) {
               onClick={() => setCategory(cat)}
               className={`text-[11px] font-medium px-2.5 py-1 rounded-full border whitespace-nowrap transition ${
                 category === cat
-                  ? 'bg-[#D4943A]/20 border-[#D8A256]/40 text-[#E8B86D]'
-                  : 'bg-white/[0.03] border-white/10 text-[#ABA094]'
+                  ? 'bg-[#D4943A]/28 border-[#D8A256]/40 text-[#F0C276]'
+                  : 'bg-[#2E2822]/80 border-white/20 text-[#CCC1B5]'
               }`}
             >
               {cat}
@@ -217,12 +217,12 @@ export default function PoursTab({ user, isGroupAdmin, showToast }) {
       {/* Pours List */}
       <div className="flex-1 overflow-y-auto px-4 py-2 pb-6 space-y-3 scrollbar-thin min-h-0">
         {loading && pours.length === 0 ? (
-          <p className="text-center text-sm text-[#766C62] py-10">Loading the shelf...</p>
+          <p className="text-center text-sm text-[#9E9386] py-10">Loading the shelf...</p>
         ) : pours.length === 0 ? (
           <div className="text-center py-12 px-4">
-            <p className="font-display text-2xl text-[#ABA094]">Empty shelf</p>
-            <p className="text-xs text-[#766C62] mt-1">
-              Tap <strong className="text-[#E8B86D]">+ Add Pour</strong> to share a bottle or mixed drink for the group to rate.
+            <p className="font-display text-2xl text-[#CCC1B5]">Empty shelf</p>
+            <p className="text-xs text-[#9E9386] mt-1">
+              Tap <strong className="text-[#F0C276]">+ Add Pour</strong> to share a bottle or mixed drink for the group to rate.
             </p>
           </div>
         ) : (
@@ -234,19 +234,19 @@ export default function PoursTab({ user, isGroupAdmin, showToast }) {
             return (
               <article
                 key={pour.id}
-                className="bg-[#1F1B18] border border-white/10 rounded-2xl p-4 shadow-lg"
+                className="bg-[#24201C] border border-white/20 rounded-2xl p-4 shadow-lg"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="font-display text-2xl font-semibold text-[#F2ECE4] leading-tight">
+                      <h3 className="font-display text-2xl font-semibold text-[#F8F3EC] leading-tight">
                         {pour.name}
                       </h3>
-                      <span className="text-[10px] uppercase tracking-wider font-semibold px-2 py-0.5 rounded-full bg-[#D4943A]/15 border border-[#D8A256]/30 text-[#E8B86D]">
+                      <span className="text-[10px] uppercase tracking-wider font-semibold px-2 py-0.5 rounded-full bg-[#D4943A]/15 border border-[#E8B86D]/45 text-[#F0C276]">
                         {pour.category}
                       </span>
                     </div>
-                    <p className="text-xs text-[#766C62] mt-0.5">
+                    <p className="text-xs text-[#9E9386] mt-0.5">
                       {pour.distillery ? `${pour.distillery} · ` : ''}
                       Shared by {pour.added_by_name}
                     </p>
@@ -255,15 +255,15 @@ export default function PoursTab({ user, isGroupAdmin, showToast }) {
                   <div className="text-right shrink-0">
                     {pour.avg_rating !== null ? (
                       <>
-                        <div className="text-sm font-semibold text-[#E8B86D]">
+                        <div className="text-sm font-semibold text-[#F0C276]">
                           {pour.avg_rating.toFixed(1)} ★
                         </div>
-                        <div className="text-[10px] text-[#766C62]">
+                        <div className="text-[10px] text-[#9E9386]">
                           {pour.rating_count} {pour.rating_count === 1 ? 'rating' : 'ratings'}
                         </div>
                       </>
                     ) : (
-                      <div className="text-[11px] text-[#766C62]">Unrated</div>
+                      <div className="text-[11px] text-[#9E9386]">Unrated</div>
                     )}
                   </div>
                 </div>
@@ -275,9 +275,9 @@ export default function PoursTab({ user, isGroupAdmin, showToast }) {
                 )}
 
                 {/* User's rating controls */}
-                <div className="mt-3 pt-3 border-t border-white/5 flex items-center justify-between gap-2">
+                <div className="mt-3 pt-3 border-t border-white/15 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] text-[#ABA094]">Your rating:</span>
+                    <span className="text-[11px] text-[#CCC1B5]">Your rating:</span>
                     <StarRow
                       value={pour.my_rating || 0}
                       onChange={(star) => handleRate(pour, star)}
@@ -288,7 +288,7 @@ export default function PoursTab({ user, isGroupAdmin, showToast }) {
                     <button
                       type="button"
                       onClick={() => setExpandedId(isExpanded ? null : pour.id)}
-                      className="text-[11px] text-[#E8B86D] hover:underline"
+                      className="text-[11px] text-[#F0C276] hover:underline"
                     >
                       {isExpanded ? 'Hide' : `Notes (${pour.rating_count})`}
                     </button>
@@ -297,7 +297,7 @@ export default function PoursTab({ user, isGroupAdmin, showToast }) {
                         <button
                           type="button"
                           onClick={() => openEditModal(pour)}
-                          className="text-[11px] text-[#ABA094] hover:text-[#E8B86D] transition"
+                          className="text-[11px] text-[#CCC1B5] hover:text-[#F0C276] transition"
                           title={`Edit ${pour.name}`}
                         >
                           Edit
@@ -305,7 +305,7 @@ export default function PoursTab({ user, isGroupAdmin, showToast }) {
                         <button
                           type="button"
                           onClick={() => handleDelete(pour)}
-                          className="p-1 rounded text-[#766C62] hover:text-[#E07A6A] transition"
+                          className="p-1 rounded text-[#9E9386] hover:text-[#E07A6A] transition"
                           title={`Remove ${pour.name}`}
                         >
                           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" className="w-3.5 h-3.5">
@@ -319,7 +319,7 @@ export default function PoursTab({ user, isGroupAdmin, showToast }) {
 
                 {/* Expanded tasting notes & member ratings */}
                 {isExpanded && (
-                  <div className="mt-3 pt-3 border-t border-white/5 space-y-2.5">
+                  <div className="mt-3 pt-3 border-t border-white/15 space-y-2.5">
                     <form
                       onSubmit={(e) => {
                         e.preventDefault();
@@ -336,11 +336,11 @@ export default function PoursTab({ user, isGroupAdmin, showToast }) {
                         }
                         placeholder="Add your tasting note..."
                         maxLength={400}
-                        className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-[#161412] border border-white/10 text-xs text-[#F2ECE4] placeholder-[#766C62] focus:outline-none focus:border-[#D8A256]/45"
+                        className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-[#141210] border border-white/20 text-xs text-[#F8F3EC] placeholder-[#9E9386] focus:outline-none focus:border-[#D8A256]/45"
                       />
                       <button
                         type="submit"
-                        className="px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-[#D4943A]/20 border border-[#D8A256]/35 text-[#E8B86D]"
+                        className="px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-[#D4943A]/28 border border-[#E8B86D]/50 text-[#F0C276]"
                       >
                         Save
                       </button>
@@ -351,20 +351,20 @@ export default function PoursTab({ user, isGroupAdmin, showToast }) {
                         {pour.ratings.map((r) => (
                           <div
                             key={`${pour.id}-${r.user_id}`}
-                            className="px-2.5 py-2 rounded-lg bg-[#161412] border border-white/5"
+                            className="px-2.5 py-2 rounded-lg bg-[#141210] border border-white/15"
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <span className="text-xs font-semibold text-[#F2ECE4]">{r.user_name}</span>
+                              <span className="text-xs font-semibold text-[#F8F3EC]">{r.user_name}</span>
                               <StarRow value={r.rating} size="sm" />
                             </div>
                             {r.comment && (
-                              <p className="text-xs text-[#ABA094] mt-1">{r.comment}</p>
+                              <p className="text-xs text-[#CCC1B5] mt-1">{r.comment}</p>
                             )}
                           </div>
                         ))}
                       </div>
                     ) : (
-                      <p className="text-xs text-[#766C62]">No ratings yet — be the first to rate it!</p>
+                      <p className="text-xs text-[#9E9386]">No ratings yet — be the first to rate it!</p>
                     )}
                   </div>
                 )}
@@ -382,15 +382,15 @@ export default function PoursTab({ user, isGroupAdmin, showToast }) {
             if (e.target === e.currentTarget) setShowAdd(false);
           }}
         >
-          <div className="w-full max-w-md bg-[#1F1B18] border border-[#D8A256]/35 rounded-2xl p-4 shadow-2xl">
+          <div className="w-full max-w-md bg-[#24201C] border border-[#E8B86D]/50 rounded-2xl p-4 shadow-2xl">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="font-display text-2xl font-semibold text-[#E8B86D]">
+              <h3 className="font-display text-2xl font-semibold text-[#F0C276]">
                 {editingPourId ? 'Edit Pour' : 'Share a Pour'}
               </h3>
               <button
                 type="button"
                 onClick={() => setShowAdd(false)}
-                className="text-[#8F8478] hover:text-[#F2ECE4] text-xl leading-none px-1"
+                className="text-[#B2A699] hover:text-[#F8F3EC] text-xl leading-none px-1"
               >
                 &times;
               </button>
@@ -403,14 +403,14 @@ export default function PoursTab({ user, isGroupAdmin, showToast }) {
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Drink name (e.g. Buffalo Trace or Old Fashioned)"
                 required
-                className="w-full px-3 py-2 rounded-xl bg-[#161412] border border-white/10 text-sm text-[#F2ECE4] placeholder-[#766C62] focus:outline-none focus:border-[#D8A256]/45"
+                className="w-full px-3 py-2 rounded-xl bg-[#141210] border border-white/20 text-sm text-[#F8F3EC] placeholder-[#9E9386] focus:outline-none focus:border-[#D8A256]/45"
               />
 
               <div className="flex gap-2">
                 <select
                   value={formCategory}
                   onChange={(e) => setFormCategory(e.target.value)}
-                  className="px-3 py-2 rounded-xl bg-[#161412] border border-white/10 text-xs font-semibold text-[#E8B86D]"
+                  className="px-3 py-2 rounded-xl bg-[#141210] border border-white/20 text-xs font-semibold text-[#F0C276]"
                 >
                   {FORM_CATEGORIES.map((c) => (
                     <option key={c} value={c}>{c}</option>
@@ -421,7 +421,7 @@ export default function PoursTab({ user, isGroupAdmin, showToast }) {
                   value={distillery}
                   onChange={(e) => setDistillery(e.target.value)}
                   placeholder="Distillery / Maker (optional)"
-                  className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[#161412] border border-white/10 text-sm text-[#F2ECE4] placeholder-[#766C62] focus:outline-none focus:border-[#D8A256]/45"
+                  className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[#141210] border border-white/20 text-sm text-[#F8F3EC] placeholder-[#9E9386] focus:outline-none focus:border-[#D8A256]/45"
                 />
               </div>
 
@@ -430,12 +430,12 @@ export default function PoursTab({ user, isGroupAdmin, showToast }) {
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Tasting notes, recipe, or story (optional)..."
-                className="w-full px-3 py-2 rounded-xl bg-[#161412] border border-white/10 text-sm text-[#F2ECE4] placeholder-[#766C62] focus:outline-none focus:border-[#D8A256]/45"
+                className="w-full px-3 py-2 rounded-xl bg-[#141210] border border-white/20 text-sm text-[#F8F3EC] placeholder-[#9E9386] focus:outline-none focus:border-[#D8A256]/45"
               />
 
               {!editingPourId && (
                 <div className="flex items-center justify-between px-1">
-                  <span className="text-xs text-[#ABA094]">Initial rating (optional):</span>
+                  <span className="text-xs text-[#CCC1B5]">Initial rating (optional):</span>
                   <StarRow value={initialRating} onChange={setInitialRating} />
                 </div>
               )}
@@ -444,7 +444,7 @@ export default function PoursTab({ user, isGroupAdmin, showToast }) {
                 <button
                   type="button"
                   onClick={() => setShowAdd(false)}
-                  className="flex-1 py-2.5 rounded-xl text-xs font-medium border border-white/15 text-[#ABA094]"
+                  className="flex-1 py-2.5 rounded-xl text-xs font-medium border border-white/15 text-[#CCC1B5]"
                 >
                   Cancel
                 </button>
