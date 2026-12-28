@@ -49,6 +49,7 @@ export default function PoursTab({ user, showToast }) {
   const [distillery, setDistillery] = useState('');
   const [notes, setNotes] = useState('');
   const [initialRating, setInitialRating] = useState(0);
+  const [editingPourId, setEditingPourId] = useState(null);
   const [saving, setSaving] = useState(false);
 
   // Expanded comments & per-card rating drafts
@@ -75,28 +76,62 @@ export default function PoursTab({ user, showToast }) {
     return () => clearTimeout(t);
   }, [category, search]);
 
+  function openAddModal() {
+    setEditingPourId(null);
+    setName('');
+    setFormCategory('Bourbon');
+    setDistillery('');
+    setNotes('');
+    setInitialRating(0);
+    setShowAdd(true);
+  }
+
+  function openEditModal(pour) {
+    setEditingPourId(pour.id);
+    setName(pour.name || '');
+    setFormCategory(pour.category || 'Whiskey');
+    setDistillery(pour.distillery || '');
+    setNotes(pour.notes || '');
+    setInitialRating(0);
+    setShowAdd(true);
+  }
+
   async function handleAddPour(e) {
     e.preventDefault();
     if (!name.trim()) return;
     setSaving(true);
     try {
-      await apiFetch('/api/pours', {
-        method: 'POST',
-        body: JSON.stringify({
-          name: name.trim(),
-          category: formCategory,
-          distillery: distillery.trim(),
-          notes: notes.trim(),
-          rating: initialRating
-        })
-      });
+      if (editingPourId) {
+        await apiFetch(`/api/pours/${editingPourId}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            name: name.trim(),
+            category: formCategory,
+            distillery: distillery.trim(),
+            notes: notes.trim()
+          })
+        });
+        showToast('Pour updated');
+      } else {
+        await apiFetch('/api/pours', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: name.trim(),
+            category: formCategory,
+            distillery: distillery.trim(),
+            notes: notes.trim(),
+            rating: initialRating
+          })
+        });
+        showToast('Pour added to the shelf!');
+      }
+      setEditingPourId(null);
       setName('');
       setDistillery('');
       setNotes('');
       setInitialRating(0);
       setShowAdd(false);
       await loadPours(category, search);
-      showToast('Pour added to the shelf!');
     } catch (err) {
       showToast(err.message);
     } finally {
@@ -154,7 +189,7 @@ export default function PoursTab({ user, showToast }) {
           </div>
           <button
             type="button"
-            onClick={() => setShowAdd(true)}
+            onClick={openAddModal}
             className="px-3.5 py-2 rounded-xl text-xs font-semibold text-[#16120E] bg-gradient-to-br from-[#E2A852] to-[#C68029] whitespace-nowrap active:scale-95 transition"
           >
             + Add Pour
@@ -258,16 +293,26 @@ export default function PoursTab({ user, showToast }) {
                       {isExpanded ? 'Hide' : `Notes (${pour.rating_count})`}
                     </button>
                     {canDelete && (
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(pour)}
-                        className="p-1 rounded text-[#766C62] hover:text-[#E07A6A] transition"
-                        title={`Remove ${pour.name}`}
-                      >
-                        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" className="w-3.5 h-3.5">
-                          <path d="M3 4h10M6 4V2.5h4V4M4.5 4l.6 9.5h5.8l.6-9.5" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(pour)}
+                          className="text-[11px] text-[#ABA094] hover:text-[#E8B86D] transition"
+                          title={`Edit ${pour.name}`}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(pour)}
+                          className="p-1 rounded text-[#766C62] hover:text-[#E07A6A] transition"
+                          title={`Remove ${pour.name}`}
+                        >
+                          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" className="w-3.5 h-3.5">
+                            <path d="M3 4h10M6 4V2.5h4V4M4.5 4l.6 9.5h5.8l.6-9.5" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                        </button>
+                      </>
                     )}
                   </div>
                 </div>
@@ -340,7 +385,7 @@ export default function PoursTab({ user, showToast }) {
           <div className="w-full max-w-md bg-[#1F1B18] border border-[#D8A256]/35 rounded-2xl p-4 shadow-2xl">
             <div className="flex items-center justify-between mb-3">
               <h3 className="font-display text-2xl font-semibold text-[#E8B86D]">
-                Share a Pour
+                {editingPourId ? 'Edit Pour' : 'Share a Pour'}
               </h3>
               <button
                 type="button"
@@ -388,10 +433,12 @@ export default function PoursTab({ user, showToast }) {
                 className="w-full px-3 py-2 rounded-xl bg-[#161412] border border-white/10 text-sm text-[#F2ECE4] placeholder-[#766C62] focus:outline-none focus:border-[#D8A256]/45"
               />
 
-              <div className="flex items-center justify-between px-1">
-                <span className="text-xs text-[#ABA094]">Initial rating (optional):</span>
-                <StarRow value={initialRating} onChange={setInitialRating} />
-              </div>
+              {!editingPourId && (
+                <div className="flex items-center justify-between px-1">
+                  <span className="text-xs text-[#ABA094]">Initial rating (optional):</span>
+                  <StarRow value={initialRating} onChange={setInitialRating} />
+                </div>
+              )}
 
               <div className="flex gap-2">
                 <button
@@ -406,7 +453,7 @@ export default function PoursTab({ user, showToast }) {
                   disabled={saving}
                   className="flex-1 py-2.5 rounded-xl text-xs font-semibold text-[#16120E] bg-gradient-to-br from-[#E2A852] to-[#C68029] disabled:opacity-60"
                 >
-                  {saving ? 'Adding...' : 'Add to Shelf'}
+                  {saving ? 'Saving...' : editingPourId ? 'Save Changes' : 'Add to Shelf'}
                 </button>
               </div>
             </form>

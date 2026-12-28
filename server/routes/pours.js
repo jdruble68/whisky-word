@@ -149,6 +149,39 @@ router.put('/:id/rate', async (req, res) => {
   }
 });
 
+// PATCH /api/pours/:id — owner or admin can edit a pour (keeps all ratings intact!)
+router.patch('/:id', async (req, res) => {
+  const pourId = Number(req.params.id);
+  const name = String(req.body?.name || '').trim();
+  const rawCategory = String(req.body?.category || 'Whiskey').trim();
+  const category = VALID_CATEGORIES.includes(rawCategory) ? rawCategory : 'Whiskey';
+  const distillery = String(req.body?.distillery || '').trim() || null;
+  const notes = String(req.body?.notes || '').trim() || null;
+
+  if (!name || name.length > 100) {
+    return res.status(400).json({ error: 'Please enter a drink name.' });
+  }
+
+  try {
+    const existing = await pool.query('SELECT added_by FROM pours WHERE id = $1', [pourId]);
+    if (existing.rows.length === 0) return res.status(404).json({ error: 'Pour not found' });
+    const admin = await isUserAdmin(req.userId);
+    if (existing.rows[0].added_by !== req.userId && !admin) {
+      return res.status(403).json({ error: 'Only the creator or admin can edit this pour.' });
+    }
+    const { rows } = await pool.query(
+      `UPDATE pours
+       SET name = $1, category = $2, distillery = $3, notes = $4
+       WHERE id = $5
+       RETURNING id, name, category, distillery, notes, added_by, created_at`,
+      [name, category, distillery, notes, pourId]
+    );
+    res.json({ pour: rows[0] });
+  } catch {
+    res.status(500).json({ error: 'Failed to update pour' });
+  }
+});
+
 // DELETE /api/pours/:id — owner or admin can remove a pour
 router.delete('/:id', async (req, res) => {
   const pourId = Number(req.params.id);
