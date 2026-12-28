@@ -160,6 +160,17 @@ export async function initDatabase() {
       CREATE INDEX IF NOT EXISTS idx_notes_group_shared ON notes(group_id, is_shared, created_at DESC);
       CREATE INDEX IF NOT EXISTS idx_verses_group_active ON verses(group_id, is_active);
       CREATE INDEX IF NOT EXISTS idx_pours_group ON pours(group_id, created_at DESC);
+
+      CREATE TABLE IF NOT EXISTS note_categories (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        UNIQUE (user_id, name)
+      );
+
+      ALTER TABLE notes ADD COLUMN IF NOT EXISTS category_id INTEGER REFERENCES note_categories(id) ON DELETE SET NULL;
+      CREATE INDEX IF NOT EXISTS idx_notes_user_category ON notes(user_id, category_id);
     `);
 
     // Promote configured admin profile automatically

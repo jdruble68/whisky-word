@@ -18,17 +18,35 @@ function formatDateLabel(iso) {
 export default function NotesTab({ user, showToast }) {
   const [scope, setScope] = useState('mine'); // 'mine' | 'group'
   const [notes, setNotes] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [selectedCategoryId, setSelectedCategoryId] = useState('all'); // 'all' | number
+  const [draftCategoryId, setDraftCategoryId] = useState('');
+  const [addingCategory, setAddingCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [taggingNoteId, setTaggingNoteId] = useState(null);
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState('');
   const [shareNew, setShareNew] = useState(false);
   const [loading, setLoading] = useState(true);
   const feedEndRef = useRef(null);
 
-  async function loadNotes(activeScope = scope, q = search) {
+  async function loadCategories() {
+    try {
+      const data = await apiFetch('/api/notes/categories');
+      setCategories(data.categories || []);
+    } catch {
+      // non-blocking
+    }
+  }
+
+  async function loadNotes(activeScope = scope, q = search, catId = selectedCategoryId) {
     setLoading(true);
     try {
       const params = new URLSearchParams({ scope: activeScope });
       if (q.trim()) params.set('q', q.trim());
+      if (activeScope === 'mine' && catId !== 'all') {
+        params.set('categoryId', String(catId));
+      }
       const data = await apiFetch(`/api/notes?${params.toString()}`);
       setNotes(data.notes || []);
     } catch (err) {
@@ -39,15 +57,81 @@ export default function NotesTab({ user, showToast }) {
   }
 
   useEffect(() => {
+    loadCategories();
+  }, []);
+
+  useEffect(() => {
     const timer = setTimeout(() => {
-      loadNotes(scope, search);
+      loadNotes(scope, search, selectedCategoryId);
     }, 180);
     return () => clearTimeout(timer);
-  }, [scope, search]);
+  }, [scope, search, selectedCategoryId]);
 
   useEffect(() => {
     feedEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [notes.length, scope]);
+
+  function handleSelectFilterCategory(catId) {
+    setSelectedCategoryId(catId);
+    setDraftCategoryId(catId === 'all' ? '' : String(catId));
+  }
+
+  async function handleCreateCategory(e) {
+    e.preventDefault();
+    const name = newCategoryName.trim();
+    if (!name) return;
+    try {
+      const { category } = await apiFetch('/api/notes/categories', {
+        method: 'POST',
+        body: JSON.stringify({ name })
+      });
+      setCategories((prev) => [...prev, category].sort((a, b) => a.name.localeCompare(b.name)));
+      setNewCategoryName('');
+      setAddingCategory(false);
+      handleSelectFilterCategory(category.id);
+      showToast(`Created "${category.name}"`);
+    } catch (err) {
+      showToast(err.message);
+    }
+  }
+
+  async function handleDeleteCategory(cat) {
+    try {
+      await apiFetch(`/api/notes/categories/${cat.id}`, { method: 'DELETE' });
+      setCategories((prev) => prev.filter((c) => c.id !== cat.id));
+      if (selectedCategoryId === cat.id) {
+        setSelectedCategoryId('all');
+        setDraftCategoryId('');
+      }
+      setNotes((prev) =>
+        prev.map((n) => (n.category_id === cat.id ? { ...n, category_id: null, category_name: null } : n))
+      );
+      showToast(`Removed "${cat.name}" (notes kept)`);
+    } catch (err) {
+      showToast(err.message);
+    }
+  }
+
+  async function handleAssignNoteCategory(note, nextCatId) {
+    const categoryId = nextCatId ? Number(nextCatId) : null;
+    try {
+      const { note: updated } = await apiFetch(`/api/notes/${note.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ category_id: categoryId })
+      });
+      setNotes((prev) => {
+        if (scope === 'mine' && selectedCategoryId !== 'all' && updated.category_id !== selectedCategoryId) {
+          return prev.filter((n) => n.id !== note.id);
+        }
+        return prev.map((n) => (n.id === note.id ? updated : n));
+      });
+      setTaggingNoteId(null);
+      loadCategories();
+      showToast(updated.category_name ? `Tagged: ${updated.category_name}` : 'Category cleared');
+    } catch (err) {
+      showToast(err.message);
+    }
+  }
 
   async function handleSend(e) {
     e.preventDefault();
@@ -55,12 +139,14 @@ export default function NotesTab({ user, showToast }) {
     if (!content) return;
     try {
       const isShared = scope === 'group' ? true : shareNew;
+      const categoryId = scope === 'mine' && draftCategoryId ? Number(draftCategoryId) : null;
       const { note } = await apiFetch('/api/notes', {
         method: 'POST',
-        body: JSON.stringify({ content, is_shared: isShared })
+        body: JSON.stringify({ content, is_shared: isShared, category_id: categoryId })
       });
       setDraft('');
       setNotes((prev) => [...prev, note]);
+      loadCategories();
       if (isShared && scope === 'mine') {
         showToast('Saved & shared to group board');
       }
@@ -94,7 +180,7 @@ export default function NotesTab({ user, showToast }) {
         }
         return prev.map((n) => (n.id === note.id ? updated : n));
       });
-      showToast(updated.is_shared ? 'Shared to Whiskey & the Word' : 'Moved to private');
+      showToast(updated.is_shared ? 'Shared to group board' : 'Moved to private');
     } catch (err) {
       showToast(err.message);
     }
@@ -104,6 +190,7 @@ export default function NotesTab({ user, showToast }) {
     try {
       await apiFetch(`/api/notes/${note.id}`, { method: 'DELETE' });
       setNotes((prev) => prev.filter((n) => n.id !== note.id));
+      loadCategories();
       showToast('Note removed');
     } catch (err) {
       showToast(err.message);
@@ -115,7 +202,7 @@ export default function NotesTab({ user, showToast }) {
 
   return (
     <div className="flex flex-col h-full min-h-0">
-      {/* Scope Switcher + Search */}
+      {/* Scope Switcher + Search + Categories */}
       <div className="px-4 pt-3 pb-2 space-y-2.5 shrink-0">
         <div className="grid grid-cols-2 gap-1 bg-[#161412] p-1 rounded-xl border border-white/10">
           <button
@@ -171,6 +258,89 @@ export default function NotesTab({ user, showToast }) {
             </button>
           )}
         </div>
+
+        {/* Instagram-style Category Filter Strip (My Notes only) */}
+        {scope === 'mine' && (
+          <div className="space-y-2">
+            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-thin pb-0.5">
+              <button
+                type="button"
+                onClick={() => handleSelectFilterCategory('all')}
+                className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap border transition shrink-0 ${
+                  selectedCategoryId === 'all'
+                    ? 'bg-[#D4943A]/20 border-[#D8A256]/45 text-[#E8B86D]'
+                    : 'bg-[#161412] border-white/10 text-[#8F8478] hover:text-[#F2ECE4]'
+                }`}
+              >
+                All
+              </button>
+
+              {categories.map((cat) => {
+                const active = selectedCategoryId === cat.id;
+                return (
+                  <div
+                    key={cat.id}
+                    className={`inline-flex items-center rounded-full border transition shrink-0 ${
+                      active
+                        ? 'bg-[#D4943A]/20 border-[#D8A256]/45 text-[#E8B86D]'
+                        : 'bg-[#161412] border-white/10 text-[#8F8478] hover:text-[#F2ECE4]'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleSelectFilterCategory(cat.id)}
+                      className="pl-3 pr-2 py-1 text-xs font-semibold whitespace-nowrap"
+                    >
+                      {cat.name}
+                      {cat.note_count > 0 && (
+                        <span className="ml-1 text-[10px] opacity-70">{cat.note_count}</span>
+                      )}
+                    </button>
+                    {active && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteCategory(cat)}
+                        className="pr-2 pl-0.5 text-xs opacity-70 hover:opacity-100 hover:text-[#E07A6A]"
+                        title={`Delete "${cat.name}" category`}
+                        aria-label={`Delete ${cat.name}`}
+                      >
+                        &times;
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={() => setAddingCategory((v) => !v)}
+                className="px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap border border-dashed border-white/15 text-[#ABA094] hover:border-[#D8A256]/40 hover:text-[#E8B86D] shrink-0"
+              >
+                {addingCategory ? 'Cancel' : '+ Category'}
+              </button>
+            </div>
+
+            {addingCategory && (
+              <form onSubmit={handleCreateCategory} className="flex gap-1.5">
+                <input
+                  type="text"
+                  value={newCategoryName}
+                  onChange={(e) => setNewCategoryName(e.target.value)}
+                  placeholder="e.g. Spiritual Protein, Education, Leadership..."
+                  maxLength={40}
+                  autoFocus
+                  className="flex-1 px-3 py-1.5 rounded-xl bg-[#161412] border border-[#D8A256]/35 text-xs text-[#F2ECE4] placeholder-[#766C62] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-1.5 rounded-xl bg-[#D4943A] text-[#14110E] text-xs font-semibold shrink-0"
+                >
+                  Add
+                </button>
+              </form>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Pinned Strip */}
@@ -221,6 +391,8 @@ export default function NotesTab({ user, showToast }) {
             <p className="text-sm text-[#766C62] mt-1">
               {scope === 'group'
                 ? 'Share a thought, verse, or prayer request with the group.'
+                : selectedCategoryId !== 'all'
+                ? 'No notes in this category yet. Type one below or tag an existing note.'
                 : 'Type a quick note or prayer reminder below.'}
             </p>
           </div>
@@ -251,28 +423,89 @@ export default function NotesTab({ user, showToast }) {
                       note.is_pinned ? 'border-[#D8A256]/40' : 'border-white/10'
                     }`}
                   >
-                    <div className="flex items-center gap-2 mb-1">
-                      {scope === 'group' && (
-                        <span className="text-[11px] font-semibold text-[#E8B86D]">
-                          {isMine ? 'You' : note.author_name}
-                        </span>
-                      )}
-                      {note.is_shared && scope === 'mine' && (
-                        <span className="text-[10px] font-semibold uppercase tracking-wider text-[#E8B86D] bg-[#D4943A]/15 px-1.5 py-0.5 rounded-full">
-                          Shared
-                        </span>
-                      )}
-                    </div>
+                    {(scope === 'group' || (scope === 'mine' && (note.is_shared || note.category_name))) && (
+                      <div className="flex items-center gap-1.5 flex-wrap mb-1">
+                        {scope === 'group' && (
+                          <span className="text-[11px] font-semibold text-[#E8B86D]">
+                            {isMine ? 'You' : note.author_name}
+                          </span>
+                        )}
+                        {note.is_shared && scope === 'mine' && (
+                          <span className="text-[10px] font-semibold uppercase tracking-wider text-[#E8B86D] bg-[#D4943A]/15 px-1.5 py-0.5 rounded-full">
+                            Shared
+                          </span>
+                        )}
+                        {scope === 'mine' && note.category_name && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setTaggingNoteId(taggingNoteId === note.id ? null : note.id)
+                            }
+                            className="text-[10px] font-semibold uppercase tracking-wider text-[#D7CFC5] bg-white/10 hover:bg-white/15 px-1.5 py-0.5 rounded-full"
+                            title="Change category"
+                          >
+                            {note.category_name}
+                          </button>
+                        )}
+                      </div>
+                    )}
 
                     <p className="text-[15px] leading-relaxed whitespace-pre-wrap break-words text-[#F2ECE4]">
                       {note.content}
                     </p>
+
+                    {taggingNoteId === note.id && isMine && scope === 'mine' && (
+                      <div className="mt-2 pt-2 border-t border-white/10 flex items-center gap-1.5 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => handleAssignNoteCategory(note, null)}
+                          className={`px-2 py-0.5 rounded-full text-[11px] border ${
+                            !note.category_id
+                              ? 'bg-[#D4943A]/20 border-[#D8A256]/40 text-[#E8B86D]'
+                              : 'border-white/10 text-[#8F8478]'
+                          }`}
+                        >
+                          None
+                        </button>
+                        {categories.map((cat) => (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            onClick={() => handleAssignNoteCategory(note, cat.id)}
+                            className={`px-2 py-0.5 rounded-full text-[11px] border ${
+                              note.category_id === cat.id
+                                ? 'bg-[#D4943A]/20 border-[#D8A256]/40 text-[#E8B86D]'
+                                : 'border-white/10 text-[#ABA094] hover:text-[#F2ECE4]'
+                            }`}
+                          >
+                            {cat.name}
+                          </button>
+                        ))}
+                      </div>
+                    )}
 
                     <div className="flex items-center justify-end gap-2 mt-2 text-[#766C62]">
                       <span className="text-[11px] mr-auto">{formatTime(note.created_at)}</span>
 
                       {isMine && (
                         <>
+                          {scope === 'mine' && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setTaggingNoteId(taggingNoteId === note.id ? null : note.id)
+                              }
+                              className={`text-[11px] px-1.5 py-0.5 rounded transition ${
+                                taggingNoteId === note.id || note.category_id
+                                  ? 'text-[#E8B86D]'
+                                  : 'hover:text-[#F2ECE4]'
+                              }`}
+                              title="Assign category"
+                            >
+                              {note.category_name ? 'Tag' : '+ Tag'}
+                            </button>
+                          )}
+
                           <button
                             type="button"
                             onClick={() => toggleShare(note)}
@@ -324,11 +557,11 @@ export default function NotesTab({ user, showToast }) {
       {/* Composer */}
       <div className="px-3.5 py-2.5 bg-[#161311]/95 border-t border-white/10 shrink-0">
         {scope === 'mine' && (
-          <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center justify-between gap-2 mb-2">
             <button
               type="button"
               onClick={() => setShareNew((v) => !v)}
-              className={`text-[11px] font-medium px-2.5 py-1 rounded-full border transition ${
+              className={`text-[11px] font-medium px-2.5 py-1 rounded-full border transition shrink-0 ${
                 shareNew
                   ? 'bg-[#D4943A]/20 border-[#D8A256]/40 text-[#E8B86D]'
                   : 'bg-transparent border-white/10 text-[#8F8478]'
@@ -336,6 +569,22 @@ export default function NotesTab({ user, showToast }) {
             >
               {shareNew ? 'Posting to My Notes + Group' : '+ Share to Group'}
             </button>
+
+            {categories.length > 0 && (
+              <select
+                value={draftCategoryId}
+                onChange={(e) => setDraftCategoryId(e.target.value)}
+                className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-[#121110] border border-white/10 text-[#ABA094] focus:outline-none focus:border-[#D8A256]/40 max-w-[160px]"
+                aria-label="Note category"
+              >
+                <option value="">No Category</option>
+                {categories.map((cat) => (
+                  <option key={cat.id} value={String(cat.id)}>
+                    {cat.name}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
         )}
 
