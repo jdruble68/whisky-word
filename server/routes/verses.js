@@ -545,4 +545,166 @@ router.post('/', requireAuth, resolveGroupContext, async (req, res) => {
   }
 });
 
+// --- Verse Insights ("Spiritual Protein") ---
+
+async function canAccessVerse(verseId, req) {
+  const { rows } = await pool.query('SELECT id, owner_user_id, group_id FROM verses WHERE id = $1', [
+    verseId
+  ]);
+  if (rows.length === 0) return { ok: false, status: 404, error: 'Verse not found' };
+  const v = rows[0];
+  if (v.owner_user_id !== null) {
+    if (v.owner_user_id !== req.userId) return { ok: false, status: 403, error: 'Not authorized' };
+    return { ok: true, verse: v, isPersonal: true };
+  }
+  if (!req.groupId || v.group_id !== req.groupId) {
+    return { ok: false, status: 403, error: 'Not a member of this verse’s group' };
+  }
+  return { ok: true, verse: v, isPersonal: false };
+}
+
+// GET /api/verses/:id/insights
+router.get('/:id/insights', requireAuth, resolveGroupContext, async (req, res) => {
+  const verseId = Number(req.params.id);
+  if (!Number.isInteger(verseId) || verseId <= 0) {
+    return res.status(400).json({ error: 'Invalid verse ID' });
+  }
+  try {
+    const access = await canAccessVerse(verseId, req);
+    if (!access.ok) return res.status(access.status).json({ error: access.error });
+
+    const { rows } = await pool.query(
+      `SELECT vi.id, vi.verse_id, vi.user_id, u.name AS author_name, vi.content, vi.is_pinned, vi.created_at
+       FROM verse_insights vi
+       JOIN users u ON u.id = vi.user_id
+       WHERE vi.verse_id = $1
+       ORDER BY vi.is_pinned DESC, vi.created_at ASC`,
+      [verseId]
+    );
+    res.json({ insights: rows });
+  } catch {
+    res.status(500).json({ error: 'Failed to load verse insights' });
+  }
+});
+
+// POST /api/verses/:id/insights
+router.post('/:id/insights', requireAuth, resolveGroupContext, async (req, res) => {
+  const verseId = Number(req.params.id);
+  const content = String(req.body?.content || '').trim();
+  const wantPin = Boolean(req.body?.is_pinned);
+
+  if (!Number.isInteger(verseId) || verseId <= 0) {
+    return res.status(400).json({ error: 'Invalid verse ID' });
+  }
+  if (!content || content.length > 2000) {
+    return res.status(400).json({ error: 'Insight must be 1–2000 characters.' });
+  }
+
+  try {
+    const access = await canAccessVerse(verseId, req);
+    if (!access.ok) return res.status(access.status).json({ error: access.error });
+
+    const canPin = access.isPersonal || req.isGroupAdmin;
+    const isPinned = wantPin && canPin;
+
+    const { rows } = await pool.query(
+      `INSERT INTO verse_insights (verse_id, user_id, content, is_pinned)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id, verse_id, user_id, content, is_pinned, created_at`,
+      [verseId, req.userId, content, isPinned]
+    );
+    res.status(201).json({ insight: { ...rows[0], author_name: req.userName } });
+  } catch {
+    res.status(500).json({ error: 'Failed to post insight' });
+  }
+});
+
+// PATCH /api/verses/insights/:insightId
+router.patch('/insights/:insightId', requireAuth, resolveGroupContext, async (req, res) => {
+  const insightId = Number(req.params.insightId);
+  const { is_pinned, content } = req.body || {};
+  if (!Number.isInteger(insightId) || insightId <= 0) {
+    return res.status(400).json({ error: 'Invalid insight ID' });
+  }
+
+  try {
+    const existing = await pool.query(
+      `SELECT vi.id, vi.user_id, vi.verse_id, v.owner_user_id, v.group_id
+       FROM verse_insights vi
+       JOIN verses v ON v.id = vi.verse_id
+       WHERE vi.id = $1`,
+      [insightId]
+    );
+    if (existing.rows.length === 0) return res.status(404).json({ error: 'Insight not found' });
+    const row = existing.rows[0];
+    const isPersonal = row.owner_user_id !== null;
+    if (!isPersonal && (!req.groupId || row.group_id !== req.groupId)) {
+      return res.status(403).json({ error: 'Not authorized' });
+    }
+    if (isPersonal && row.owner_user_id !== req.userId) {
+      return res.status(403).json({ error: 'Not authorized' });
+    }
+
+    const updates = [];
+    const params = [];
+
+    if (typeof is_pinned === 'boolean') {
+      if (!isPersonal && !req.isGroupAdmin) {
+        return res.status(403).json({ error: 'Only the group admin can pin insights.' });
+      }
+      params.push(is_pinned);
+      updates.push(`is_pinned = $${params.length}`);
+    }
+    if (typeof content === 'string' && content.trim()) {
+      if (row.user_id !== req.userId) {
+        return res.status(403).json({ error: 'You can only edit your own insight.' });
+      }
+      params.push(content.trim().slice(0, 2000));
+      updates.push(`content = $${params.length}`);
+    }
+
+    if (updates.length === 0) return res.status(400).json({ error: 'No valid fields to update.' });
+
+    params.push(insightId);
+    const { rows } = await pool.query(
+      `UPDATE verse_insights SET ${updates.join(', ')}
+       WHERE id = $${params.length}
+       RETURNING id, verse_id, user_id, content, is_pinned, created_at`,
+      params
+    );
+    const userRes = await pool.query('SELECT name FROM users WHERE id = $1', [rows[0].user_id]);
+    res.json({ insight: { ...rows[0], author_name: userRes.rows[0]?.name || 'Member' } });
+  } catch {
+    res.status(500).json({ error: 'Failed to update insight' });
+  }
+});
+
+// DELETE /api/verses/insights/:insightId
+router.delete('/insights/:insightId', requireAuth, resolveGroupContext, async (req, res) => {
+  const insightId = Number(req.params.insightId);
+  if (!Number.isInteger(insightId) || insightId <= 0) {
+    return res.status(400).json({ error: 'Invalid insight ID' });
+  }
+  try {
+    const existing = await pool.query(
+      `SELECT vi.user_id, v.owner_user_id, v.group_id
+       FROM verse_insights vi
+       JOIN verses v ON v.id = vi.verse_id
+       WHERE vi.id = $1`,
+      [insightId]
+    );
+    if (existing.rows.length === 0) return res.status(404).json({ error: 'Insight not found' });
+    const row = existing.rows[0];
+    const canDelete =
+      row.user_id === req.userId ||
+      (row.owner_user_id === null && req.isGroupAdmin && row.group_id === req.groupId);
+    if (!canDelete) return res.status(403).json({ error: 'Not authorized' });
+
+    await pool.query('DELETE FROM verse_insights WHERE id = $1', [insightId]);
+    res.json({ deleted: true });
+  } catch {
+    res.status(500).json({ error: 'Failed to delete insight' });
+  }
+});
+
 export default router;

@@ -171,6 +171,16 @@ export async function initDatabase() {
 
       ALTER TABLE notes ADD COLUMN IF NOT EXISTS category_id INTEGER REFERENCES note_categories(id) ON DELETE SET NULL;
       CREATE INDEX IF NOT EXISTS idx_notes_user_category ON notes(user_id, category_id);
+
+      CREATE TABLE IF NOT EXISTS verse_insights (
+        id SERIAL PRIMARY KEY,
+        verse_id INTEGER NOT NULL REFERENCES verses(id) ON DELETE CASCADE,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        content TEXT NOT NULL,
+        is_pinned BOOLEAN NOT NULL DEFAULT FALSE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS idx_verse_insights_verse ON verse_insights(verse_id, is_pinned DESC, created_at ASC);
     `);
 
     // Promote configured admin profile automatically

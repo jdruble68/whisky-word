@@ -32,6 +32,11 @@ export default function MemorizeTab({
   const [pasteText, setPasteText] = useState('');
   const [pasteNote, setPasteNote] = useState('');
   const [editingVerseId, setEditingVerseId] = useState(null);
+  const [insights, setInsights] = useState([]);
+  const [showInsights, setShowInsights] = useState(true);
+  const [insightDraft, setInsightDraft] = useState('');
+  const [pinNewInsight, setPinNewInsight] = useState(false);
+  const [postingInsight, setPostingInsight] = useState(false);
 
   function cleanCopiedVerseText(raw) {
     return String(raw || '')
@@ -96,11 +101,79 @@ export default function MemorizeTab({
     loadVerses();
   }, []);
 
+  async function loadInsightsForVerse(verseObj) {
+    if (!verseObj?.id) {
+      setInsights([]);
+      return;
+    }
+    try {
+      const data = await apiFetch(`/api/verses/${verseObj.id}/insights`);
+      setInsights(data.insights || []);
+    } catch {
+      setInsights([]);
+    }
+  }
+
+  async function handlePostInsight(e) {
+    e.preventDefault();
+    const content = insightDraft.trim();
+    if (!content || !activeVerse?.id) return;
+    setPostingInsight(true);
+    try {
+      const { insight } = await apiFetch(`/api/verses/${activeVerse.id}/insights`, {
+        method: 'POST',
+        body: JSON.stringify({
+          content,
+          is_pinned: (isAdmin || verseScope === 'personal') ? pinNewInsight : false
+        })
+      });
+      setInsightDraft('');
+      setPinNewInsight(false);
+      setInsights((prev) => {
+        const next = [...prev, insight];
+        return next.sort((a, b) => Number(b.is_pinned) - Number(a.is_pinned));
+      });
+      showToast('Spiritual Protein shared');
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      setPostingInsight(false);
+    }
+  }
+
+  async function handleTogglePinInsight(item) {
+    try {
+      const { insight } = await apiFetch(`/api/verses/insights/${item.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ is_pinned: !item.is_pinned })
+      });
+      setInsights((prev) =>
+        prev
+          .map((i) => (i.id === item.id ? insight : i))
+          .sort((a, b) => Number(b.is_pinned) - Number(a.is_pinned))
+      );
+      showToast(insight.is_pinned ? 'Pinned to top' : 'Unpinned');
+    } catch (err) {
+      showToast(err.message);
+    }
+  }
+
+  async function handleDeleteInsight(item) {
+    try {
+      await apiFetch(`/api/verses/insights/${item.id}`, { method: 'DELETE' });
+      setInsights((prev) => prev.filter((i) => i.id !== item.id));
+      showToast('Insight removed');
+    } catch (err) {
+      showToast(err.message);
+    }
+  }
+
   useEffect(() => {
     setPeeking(false);
     setSearchError('');
     setEditingChips(false);
     loadProgressForVerse(activeVerse);
+    loadInsightsForVerse(activeVerse);
     loadQuickAndHistory(verseScope);
   }, [verseScope, groupVerse?.id, personalVerse?.id]);
 
@@ -596,6 +669,131 @@ export default function MemorizeTab({
               >
                 Hide again
               </button>
+            )}
+          </div>
+
+          {/* Spiritual Protein · Verse Insights */}
+          <div className="bg-[#24201C] border border-white/20 rounded-2xl p-4 shadow-lg">
+            <button
+              type="button"
+              onClick={() => setShowInsights((v) => !v)}
+              className="w-full flex items-center justify-between text-left"
+            >
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#F0C276]">
+                  Spiritual Protein · Verse Insights
+                </span>
+                {insights.length > 0 && (
+                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-[#D4943A]/20 text-[#F0C276]">
+                    {insights.length}
+                  </span>
+                )}
+              </div>
+              <span className="text-xs text-[#9E9386]">{showInsights ? 'Hide' : 'Show'}</span>
+            </button>
+
+            {showInsights && (
+              <div className="mt-3 space-y-2.5">
+                {insights.length === 0 ? (
+                  <p className="text-xs text-[#9E9386]">
+                    No insights yet for {activeVerse.reference}. Share a takeaway or devotional thought below.
+                  </p>
+                ) : (
+                  <div className="space-y-2 max-h-60 overflow-y-auto scrollbar-thin">
+                    {insights.map((item) => {
+                      const canPin = isAdmin || verseScope === 'personal';
+                      const canDelete = item.user_id === user?.id || (verseScope === 'group' && isAdmin);
+                      return (
+                        <div
+                          key={item.id}
+                          className={`p-3 rounded-xl border ${
+                            item.is_pinned
+                              ? 'bg-[#D4943A]/10 border-[#D8A256]/40'
+                              : 'bg-[#141210] border-white/10'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2 mb-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-xs font-semibold text-[#F0C276]">
+                                {item.user_id === user?.id ? 'You' : item.author_name}
+                              </span>
+                              {item.is_pinned && (
+                                <span className="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-[#D4943A]/25 text-[#F0C276]">
+                                  Pinned
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2 text-[11px] text-[#9E9386]">
+                              <span>
+                                {new Date(item.created_at).toLocaleDateString(undefined, {
+                                  month: 'short',
+                                  day: 'numeric'
+                                })}
+                              </span>
+                              {canPin && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleTogglePinInsight(item)}
+                                  className={`hover:text-[#F0C276] ${item.is_pinned ? 'text-[#F0C276]' : ''}`}
+                                  title={item.is_pinned ? 'Unpin' : 'Pin to top'}
+                                >
+                                  {item.is_pinned ? 'Unpin' : 'Pin'}
+                                </button>
+                              )}
+                              {canDelete && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteInsight(item)}
+                                  className="hover:text-[#E07A6A]"
+                                  title="Delete insight"
+                                >
+                                  &times;
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                          <p className="text-xs leading-relaxed text-[#F2ECE4] whitespace-pre-wrap break-words">
+                            {item.content}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <form onSubmit={handlePostInsight} className="space-y-2 pt-1">
+                  <textarea
+                    rows={2}
+                    value={insightDraft}
+                    onChange={(e) => setInsightDraft(e.target.value)}
+                    placeholder={`Share Spiritual Protein on ${activeVerse.reference}...`}
+                    maxLength={2000}
+                    className="w-full px-3 py-2 rounded-xl bg-[#141210] border border-white/15 text-xs text-[#F2ECE4] placeholder-[#766C62] focus:outline-none focus:border-[#D8A256]/50 resize-none"
+                  />
+                  <div className="flex items-center justify-between gap-2">
+                    {(isAdmin || verseScope === 'personal') ? (
+                      <label className="inline-flex items-center gap-1.5 text-[11px] text-[#CCC1B5] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={pinNewInsight}
+                          onChange={(e) => setPinNewInsight(e.target.checked)}
+                          className="accent-[#D4943A]"
+                        />
+                        Pin as Leader’s Note
+                      </label>
+                    ) : (
+                      <span />
+                    )}
+                    <button
+                      type="submit"
+                      disabled={postingInsight || !insightDraft.trim()}
+                      className="px-3.5 py-1.5 rounded-xl bg-gradient-to-br from-[#D4943A] to-[#B07322] text-[#14110E] text-xs font-semibold disabled:opacity-50"
+                    >
+                      {postingInsight ? 'Posting...' : 'Share Insight'}
+                    </button>
+                  </div>
+                </form>
+              </div>
             )}
           </div>
 
