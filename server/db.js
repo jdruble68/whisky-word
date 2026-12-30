@@ -134,9 +134,12 @@ export async function initDatabase() {
         invite_code TEXT NOT NULL UNIQUE,
         join_policy TEXT NOT NULL DEFAULT 'invite_only' CHECK (join_policy IN ('invite_only', 'request_approval')),
         is_discoverable BOOLEAN NOT NULL DEFAULT FALSE,
+        show_pours BOOLEAN NOT NULL DEFAULT TRUE,
         created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
+
+      ALTER TABLE groups ADD COLUMN IF NOT EXISTS show_pours BOOLEAN NOT NULL DEFAULT TRUE;
 
       CREATE TABLE IF NOT EXISTS group_members (
         id SERIAL PRIMARY KEY,

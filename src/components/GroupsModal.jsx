@@ -26,11 +26,17 @@ export default function GroupsModal({
   const [newDesc, setNewDesc] = useState('');
   const [newPolicy, setNewPolicy] = useState('invite_only');
   const [newDiscoverable, setNewDiscoverable] = useState(false);
+  const [newShowPours, setNewShowPours] = useState(true);
   const [busy, setBusy] = useState(false);
 
   // Manage active group state
+  const [editGroupName, setEditGroupName] = useState(activeGroup?.name || '');
   const [members, setMembers] = useState({ active: [], pending: [] });
   const [loadingMembers, setLoadingMembers] = useState(false);
+
+  useEffect(() => {
+    setEditGroupName(activeGroup?.name || '');
+  }, [activeGroup?.id, activeGroup?.name]);
 
   useEffect(() => {
     if (initialCode) {
@@ -133,7 +139,8 @@ export default function GroupsModal({
           name: newName.trim(),
           description: newDesc.trim(),
           join_policy: newPolicy,
-          is_discoverable: newDiscoverable
+          is_discoverable: newDiscoverable,
+          show_pours: newShowPours
         })
       });
       setNewName('');
@@ -564,6 +571,21 @@ export default function GroupsModal({
                 />
               </label>
 
+              <label className="flex items-center justify-between p-3 rounded-xl bg-[#141210] border border-white/20 cursor-pointer">
+                <div>
+                  <p className="text-xs font-semibold text-[#F8F3EC]">Show Pours Tab</p>
+                  <p className="text-[11px] text-[#9E9386]">
+                    Include Whiskeys &amp; Cocktails ratings for this group
+                  </p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={newShowPours}
+                  onChange={(e) => setNewShowPours(e.target.checked)}
+                  className="accent-[#D4943A] w-4 h-4"
+                />
+              </label>
+
               <button
                 type="submit"
                 disabled={busy}
@@ -616,8 +638,31 @@ export default function GroupsModal({
                 </div>
               </div>
 
-              {/* Group Policies */}
-              <div className="p-3.5 rounded-xl bg-[#141210] border border-white/20 space-y-2.5">
+              {/* Group Title & Policies */}
+              <div className="p-3.5 rounded-xl bg-[#141210] border border-white/20 space-y-3">
+                <div>
+                  <label className="block text-xs text-[#CCC1B5] mb-1">App Header / Group Title</label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={editGroupName}
+                      onChange={(e) => setEditGroupName(e.target.value)}
+                      maxLength={60}
+                      className="flex-1 bg-[#24201C] border border-white/20 rounded-lg px-2.5 py-1.5 text-xs text-[#F8F3EC] focus:outline-none focus:border-[#D8A256]/50"
+                    />
+                    <button
+                      type="button"
+                      disabled={
+                        editGroupName.trim().length < 2 ||
+                        editGroupName.trim() === activeGroup.name
+                      }
+                      onClick={() => handleUpdateSettings({ name: editGroupName.trim() })}
+                      className="px-3 py-1.5 rounded-lg bg-[#D4943A]/28 border border-[#E8B86D]/45 text-xs font-semibold text-[#F0C276] disabled:opacity-40"
+                    >
+                      Save
+                    </button>
+                  </div>
+                </div>
                 <div className="flex items-center justify-between">
                   <span className="text-xs text-[#CCC1B5]">Code Join Policy</span>
                   <select
@@ -635,6 +680,15 @@ export default function GroupsModal({
                     type="checkbox"
                     checked={Boolean(activeGroup.is_discoverable)}
                     onChange={(e) => handleUpdateSettings({ is_discoverable: e.target.checked })}
+                    className="accent-[#D4943A] w-4 h-4"
+                  />
+                </label>
+                <label className="flex items-center justify-between cursor-pointer pt-1">
+                  <span className="text-xs text-[#CCC1B5]">Show Pours Tab (Whiskeys &amp; Cocktails)</span>
+                  <input
+                    type="checkbox"
+                    checked={activeGroup.show_pours !== false}
+                    onChange={(e) => handleUpdateSettings({ show_pours: e.target.checked })}
                     className="accent-[#D4943A] w-4 h-4"
                   />
                 </label>

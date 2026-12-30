@@ -43,7 +43,7 @@ router.get('/mine', async (req, res) => {
     const savedActiveId = userRes.rows[0]?.active_group_id || null;
 
     const activeRes = await pool.query(
-      `SELECT g.id, g.name, g.description, g.join_policy, g.is_discoverable, g.created_at,
+      `SELECT g.id, g.name, g.description, g.join_policy, g.is_discoverable, g.show_pours, g.created_at,
               gm.role, gm.joined_at,
               CASE WHEN gm.role = 'admin' THEN g.invite_code ELSE NULL END AS invite_code,
               (SELECT COUNT(*)::int FROM group_members m2 WHERE m2.group_id = g.id AND m2.status = 'active') AS member_count,
@@ -115,6 +115,7 @@ router.post('/', async (req, res) => {
   const joinPolicy =
     req.body?.join_policy === 'request_approval' ? 'request_approval' : 'invite_only';
   const isDiscoverable = Boolean(req.body?.is_discoverable);
+  const showPours = req.body?.show_pours !== false;
 
   if (name.length < 2 || name.length > 60) {
     return res.status(400).json({ error: 'Group name must be between 2 and 60 characters.' });
@@ -125,10 +126,10 @@ router.post('/', async (req, res) => {
     await client.query('BEGIN');
     const inviteCode = await createUniqueInviteCode(client, name);
     const { rows } = await client.query(
-      `INSERT INTO groups (name, description, invite_code, join_policy, is_discoverable, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       RETURNING id, name, description, invite_code, join_policy, is_discoverable, created_at`,
-      [name, description, inviteCode, joinPolicy, isDiscoverable, req.userId]
+      `INSERT INTO groups (name, description, invite_code, join_policy, is_discoverable, show_pours, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING id, name, description, invite_code, join_policy, is_discoverable, show_pours, created_at`,
+      [name, description, inviteCode, joinPolicy, isDiscoverable, showPours, req.userId]
     );
     const group = rows[0];
 
@@ -468,6 +469,10 @@ router.patch('/:id', requireGroupAdmin, async (req, res) => {
     params.push(req.body.is_discoverable);
     updates.push(`is_discoverable = $${params.length}`);
   }
+  if (typeof req.body?.show_pours === 'boolean') {
+    params.push(req.body.show_pours);
+    updates.push(`show_pours = $${params.length}`);
+  }
 
   if (updates.length === 0) {
     return res.status(400).json({ error: 'No valid fields to update.' });
@@ -478,7 +483,7 @@ router.patch('/:id', requireGroupAdmin, async (req, res) => {
     const { rows } = await pool.query(
       `UPDATE groups SET ${updates.join(', ')}
        WHERE id = $${params.length}
-       RETURNING id, name, description, invite_code, join_policy, is_discoverable`,
+       RETURNING id, name, description, invite_code, join_policy, is_discoverable, show_pours`,
       params
     );
     res.json({ group: rows[0] });

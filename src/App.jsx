@@ -148,7 +148,14 @@ export default function App() {
 
   const activeGroup = groups.find((g) => g.id === activeGroupId) || groups[0] || null;
   const isGroupAdmin = activeGroup?.role === 'admin';
+  const showPoursTab = !activeGroup || activeGroup.show_pours !== false;
   const currentDay = user.reminder_times?.current_day || 1;
+
+  useEffect(() => {
+    if (!showPoursTab && activeTab === 'pours') {
+      setActiveTab('notes');
+    }
+  }, [showPoursTab, activeTab]);
 
   return (
     <div className="relative h-dvh w-full bg-[#0F0E0D] overflow-hidden">
@@ -166,9 +173,9 @@ export default function App() {
                 <path d="M4.5 22.8C7.5 21.7 10.8 21.9 14 23.8C17.2 21.9 20.5 21.7 23.5 22.8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
               </svg>
             </div>
-            <div>
-              <h1 className="font-display text-2xl font-semibold leading-none text-[#F8F3EC]">
-                Whiskey &amp; the Word
+            <div className="min-w-0">
+              <h1 className="font-display text-2xl font-semibold leading-none text-[#F8F3EC] truncate max-w-[200px] sm:max-w-[240px]">
+                {activeGroup ? activeGroup.name : 'Whiskey & the Word'}
               </h1>
               <p className="text-[11px] uppercase tracking-[0.08em] text-[#9E9386] mt-0.5">
                 {SUBTITLES[activeTab]}
@@ -231,8 +238,12 @@ export default function App() {
           )}
         </main>
 
-        {/* Bottom 4-Tab Nav */}
-        <nav className="pb-safe grid grid-cols-4 h-[68px] bg-[#0F0E0D]/95 border-t border-white/20 backdrop-blur-md shrink-0">
+        {/* Bottom Tab Nav */}
+        <nav
+          className={`pb-safe grid ${
+            showPoursTab ? 'grid-cols-4' : 'grid-cols-3'
+          } h-[68px] bg-[#0F0E0D]/95 border-t border-white/20 backdrop-blur-md shrink-0`}
+        >
           {[
             {
               id: 'notes',
@@ -253,16 +264,20 @@ export default function App() {
                 </svg>
               )
             },
-            {
-              id: 'pours',
-              label: 'Pours',
-              icon: (
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
-                  <path d="M6 5h12l-1.3 12.2a2 2 0 0 1-2 1.8H9.3a2 2 0 0 1-2-1.8L6 5z" />
-                  <path d="M7 12h10" />
-                </svg>
-              )
-            },
+            ...(showPoursTab
+              ? [
+                  {
+                    id: 'pours',
+                    label: 'Pours',
+                    icon: (
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
+                        <path d="M6 5h12l-1.3 12.2a2 2 0 0 1-2 1.8H9.3a2 2 0 0 1-2-1.8L6 5z" />
+                        <path d="M7 12h10" />
+                      </svg>
+                    )
+                  }
+                ]
+              : []),
             {
               id: 'reminders',
               label: 'Settings',
