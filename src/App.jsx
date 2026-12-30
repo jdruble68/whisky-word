@@ -88,6 +88,16 @@ export default function App() {
     }
   }, [user, pendingJoinCode]);
 
+  const activeGroup = groups.find((g) => g.id === activeGroupId) || groups[0] || null;
+  const isGroupAdmin = activeGroup?.role === 'admin';
+  const showPoursTab = !activeGroup || activeGroup.show_pours !== false;
+
+  useEffect(() => {
+    if (!showPoursTab && activeTab === 'pours') {
+      setActiveTab('notes');
+    }
+  }, [showPoursTab, activeTab]);
+
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
     const handler = (event) => {
@@ -146,16 +156,7 @@ export default function App() {
     );
   }
 
-  const activeGroup = groups.find((g) => g.id === activeGroupId) || groups[0] || null;
-  const isGroupAdmin = activeGroup?.role === 'admin';
-  const showPoursTab = !activeGroup || activeGroup.show_pours !== false;
   const currentDay = user.reminder_times?.current_day || 1;
-
-  useEffect(() => {
-    if (!showPoursTab && activeTab === 'pours') {
-      setActiveTab('notes');
-    }
-  }, [showPoursTab, activeTab]);
 
   return (
     <div className="relative h-dvh w-full bg-[#0F0E0D] overflow-hidden">
