@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { apiFetch } from '../api.js';
+import { API_BASE, apiFetch } from '../api.js';
 import { PLAN_SCHEDULE, getScheduleForDay } from '../lib/schedule.js';
 import { subscribeToWebPush, unsubscribeFromWebPush } from '../lib/push.js';
 
@@ -414,7 +414,7 @@ export default function RemindersTab({
         {/* Delete Account (Play Store requirement) */}
         <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
           <a
-            href="/privacy"
+            href={`${API_BASE}/privacy`}
             target="_blank"
             rel="noreferrer"
             className="text-[11px] text-[#9E9386] hover:text-[#F0C276] underline underline-offset-2"

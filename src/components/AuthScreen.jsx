@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { apiFetch, setToken } from '../api.js';
+import { API_BASE, apiFetch, setToken } from '../api.js';
 
 const LAST_ID_KEY = 'whiskey_word_last_identifier';
 
@@ -199,7 +199,7 @@ export default function AuthScreen({ onAuthenticated, initialInviteCode = '' }) 
         </div>
 
         <p className="text-center text-[11px] text-[#766C62] mt-4">
-          <a href="/privacy" target="_blank" rel="noreferrer" className="hover:text-[#F0C276] underline underline-offset-2">
+          <a href={`${API_BASE}/privacy`} target="_blank" rel="noreferrer" className="hover:text-[#F0C276] underline underline-offset-2">
             Privacy Policy
           </a>
         </p>

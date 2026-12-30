@@ -1,6 +1,8 @@
 const TOKEN_KEY = 'whiskey_word_token';
 const GROUP_KEY = 'whiskey_word_group_id';
 
+export const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+
 export function getToken() {
   return localStorage.getItem(TOKEN_KEY);
 }
@@ -40,7 +42,8 @@ export async function apiFetch(path, options = {}) {
     headers['X-Group-Id'] = String(groupId);
   }
 
-  const res = await fetch(path, {
+  const url = path.startsWith('/') ? `${API_BASE}${path}` : path;
+  const res = await fetch(url, {
     ...options,
     headers
   });
