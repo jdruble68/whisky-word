@@ -40,6 +40,12 @@ export default function RemindersTab({
   const [resetPinTarget, setResetPinTarget] = useState(null);
   const [newMemberPin, setNewMemberPin] = useState('');
 
+  // Account email & self-service delete state
+  const [emailInput, setEmailInput] = useState(user.email || '');
+  const [savingEmail, setSavingEmail] = useState(false);
+  const [confirmDeleteMe, setConfirmDeleteMe] = useState(false);
+  const [deletingMe, setDeletingMe] = useState(false);
+
   async function loadMembers() {
     if (!user.is_admin) return;
     try {
@@ -351,6 +357,9 @@ export default function RemindersTab({
                 {user.is_admin ? 'Admin' : 'Member'}
               </span>
             </div>
+            {user.email && (
+              <p className="text-xs text-[#CCC1B5] mt-0.5">{user.email}</p>
+            )}
             {user.created_at && (
               <p className="text-[11px] text-[#9E9386] mt-0.5">
                 Joined {new Date(user.created_at).toLocaleDateString()}
@@ -362,8 +371,94 @@ export default function RemindersTab({
             onClick={onLogout}
             className="px-3.5 py-1.5 rounded-xl text-xs font-medium border border-white/15 text-[#CCC1B5] hover:border-[#D8A256]/40 hover:text-[#F0C276]"
           >
-            Switch Profile
+            Sign Out
           </button>
+        </div>
+
+        {/* Add/Update Email */}
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setSavingEmail(true);
+            try {
+              const data = await apiFetch('/api/me', {
+                method: 'PATCH',
+                body: JSON.stringify({ email: emailInput.trim() })
+              });
+              setUser(data.user);
+              showToast('Email saved');
+            } catch (err) {
+              showToast(err.message);
+            } finally {
+              setSavingEmail(false);
+            }
+          }}
+          className="flex gap-2 pt-2 border-t border-white/10"
+        >
+          <input
+            type="email"
+            value={emailInput}
+            onChange={(e) => setEmailInput(e.target.value)}
+            placeholder="Add email for sign-in..."
+            className="flex-1 px-3 py-1.5 rounded-xl bg-[#141210] border border-white/15 text-xs text-[#F8F3EC] placeholder-[#766C62] focus:outline-none focus:border-[#D8A256]/50"
+          />
+          <button
+            type="submit"
+            disabled={savingEmail || emailInput.trim() === (user.email || '')}
+            className="px-3 py-1.5 rounded-xl bg-white/10 text-xs font-semibold text-[#F8F3EC] disabled:opacity-40"
+          >
+            {savingEmail ? 'Saving...' : 'Save Email'}
+          </button>
+        </form>
+
+        {/* Delete Account (Play Store requirement) */}
+        <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
+          <a
+            href="/privacy"
+            target="_blank"
+            rel="noreferrer"
+            className="text-[11px] text-[#9E9386] hover:text-[#F0C276] underline underline-offset-2"
+          >
+            Privacy Policy
+          </a>
+          {!confirmDeleteMe ? (
+            <button
+              type="button"
+              onClick={() => setConfirmDeleteMe(true)}
+              className="text-[11px] text-[#E07A6A] hover:underline"
+            >
+              Delete Account
+            </button>
+          ) : (
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] text-[#E07A6A]">Delete permanently?</span>
+              <button
+                type="button"
+                disabled={deletingMe}
+                onClick={async () => {
+                  setDeletingMe(true);
+                  try {
+                    await apiFetch('/api/me', { method: 'DELETE' });
+                    showToast('Account deleted');
+                    onLogout();
+                  } catch (err) {
+                    showToast(err.message);
+                    setDeletingMe(false);
+                  }
+                }}
+                className="px-2.5 py-1 rounded-lg bg-rose-500/20 text-[#E07A6A] text-[11px] font-semibold"
+              >
+                {deletingMe ? 'Deleting...' : 'Confirm'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteMe(false)}
+                className="text-[11px] text-[#9E9386]"
+              >
+                Cancel
+              </button>
+            </div>
+          )}
         </div>
       </div>
 

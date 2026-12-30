@@ -750,6 +750,26 @@ export default function MemorizeTab({
                                   &times;
                                 </button>
                               )}
+                              {item.user_id !== user?.id && (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    try {
+                                      await apiFetch('/api/reports', {
+                                        method: 'POST',
+                                        body: JSON.stringify({ target_type: 'insight', target_id: item.id })
+                                      });
+                                      showToast('Reported for review');
+                                    } catch (err) {
+                                      showToast(err.message);
+                                    }
+                                  }}
+                                  className="hover:text-[#E07A6A]"
+                                  title="Report insight"
+                                >
+                                  Report
+                                </button>
+                              )}
                             </div>
                           </div>
                           <p className="text-xs leading-relaxed text-[#F2ECE4] whitespace-pre-wrap break-words">

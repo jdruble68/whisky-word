@@ -60,6 +60,9 @@ export async function initDatabase() {
       );
 
       ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN NOT NULL DEFAULT FALSE;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT;
+      ALTER TABLE users DROP CONSTRAINT IF EXISTS users_name_key;
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_unique ON users (LOWER(email)) WHERE email IS NOT NULL;
 
       -- Wrong-PIN tracking (added after the first release, so ALTER existing tables)
       ALTER TABLE users ADD COLUMN IF NOT EXISTS pin_attempts INTEGER NOT NULL DEFAULT 0;
@@ -184,6 +187,16 @@ export async function initDatabase() {
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
       CREATE INDEX IF NOT EXISTS idx_verse_insights_verse ON verse_insights(verse_id, is_pinned DESC, created_at ASC);
+
+      CREATE TABLE IF NOT EXISTS content_reports (
+        id SERIAL PRIMARY KEY,
+        reporter_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        group_id INTEGER REFERENCES groups(id) ON DELETE CASCADE,
+        target_type TEXT NOT NULL CHECK (target_type IN ('note', 'insight', 'pour')),
+        target_id INTEGER NOT NULL,
+        reason TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
     `);
 
     // Promote configured admin profile automatically

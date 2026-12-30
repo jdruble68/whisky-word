@@ -487,6 +487,27 @@ export default function NotesTab({ user, showToast }) {
                     <div className="flex items-center justify-end gap-2 mt-2 text-[#9E9386]">
                       <span className="text-[11px] mr-auto">{formatTime(note.created_at)}</span>
 
+                      {!isMine && scope === 'group' && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await apiFetch('/api/reports', {
+                                method: 'POST',
+                                body: JSON.stringify({ target_type: 'note', target_id: note.id })
+                              });
+                              showToast('Reported to group moderator');
+                            } catch (err) {
+                              showToast(err.message);
+                            }
+                          }}
+                          className="text-[10px] text-[#9E9386] hover:text-[#E07A6A] transition"
+                          title="Report content"
+                        >
+                          Report
+                        </button>
+                      )}
+
                       {isMine && (
                         <>
                           {scope === 'mine' && (

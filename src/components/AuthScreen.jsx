@@ -1,30 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { apiFetch, setToken } from '../api.js';
+
+const LAST_ID_KEY = 'whiskey_word_last_identifier';
 
 export default function AuthScreen({ onAuthenticated, initialInviteCode = '' }) {
   const [mode, setMode] = useState(initialInviteCode ? 'register' : 'login'); // 'login' | 'register'
-  const [profiles, setProfiles] = useState([]);
-  const [selectedUserId, setSelectedUserId] = useState('');
+  const [identifier, setIdentifier] = useState(() => localStorage.getItem(LAST_ID_KEY) || '');
   const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
   const [pin, setPin] = useState('');
   const [inviteCode, setInviteCode] = useState(initialInviteCode);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-
-  useEffect(() => {
-    apiFetch('/api/users')
-      .then((data) => {
-        setProfiles(data.users || []);
-        if (data.users?.length > 0) {
-          setSelectedUserId(String(data.users[0].id));
-        } else {
-          setMode('register');
-        }
-      })
-      .catch(() => {
-        setError('Unable to reach server. Check your database connection.');
-      });
-  }, []);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -42,15 +29,20 @@ export default function AuthScreen({ onAuthenticated, initialInviteCode = '' }) 
               method: 'POST',
               body: JSON.stringify({
                 name: name.trim(),
+                email: email.trim(),
                 pin,
                 inviteCode: inviteCode.trim() || undefined
               })
             })
           : await apiFetch('/api/auth/login', {
               method: 'POST',
-              body: JSON.stringify({ userId: Number(selectedUserId), pin })
+              body: JSON.stringify({ identifier: identifier.trim(), pin })
             });
 
+      localStorage.setItem(
+        LAST_ID_KEY,
+        payload.user?.email || payload.user?.name || identifier.trim()
+      );
       setToken(payload.token);
       onAuthenticated(payload.user);
     } catch (err) {
@@ -83,58 +75,47 @@ export default function AuthScreen({ onAuthenticated, initialInviteCode = '' }) 
         </div>
 
         <div className="bg-[#24201C] border border-white/20 rounded-2xl p-5 shadow-2xl">
-          {profiles.length > 0 && (
-            <div className="grid grid-cols-2 gap-1 bg-[#141210] p-1 rounded-xl border border-white/15 mb-5">
-              <button
-                type="button"
-                onClick={() => { setMode('login'); setError(''); }}
-                className={`py-2 rounded-lg text-xs font-semibold transition ${
-                  mode === 'login'
-                    ? 'bg-[#D4943A]/28 text-[#F0C276] border border-[#E8B86D]/45'
-                    : 'text-[#B2A699]'
-                }`}
-              >
-                Pick Profile
-              </button>
-              <button
-                type="button"
-                onClick={() => { setMode('register'); setError(''); }}
-                className={`py-2 rounded-lg text-xs font-semibold transition ${
-                  mode === 'register'
-                    ? 'bg-[#D4943A]/28 text-[#F0C276] border border-[#E8B86D]/45'
-                    : 'text-[#B2A699]'
-                }`}
-              >
-                New Member
-              </button>
-            </div>
-          )}
+          <div className="grid grid-cols-2 gap-1 bg-[#141210] p-1 rounded-xl border border-white/15 mb-5">
+            <button
+              type="button"
+              onClick={() => { setMode('login'); setError(''); }}
+              className={`py-2 rounded-lg text-xs font-semibold transition ${
+                mode === 'login'
+                  ? 'bg-[#D4943A]/28 text-[#F0C276] border border-[#E8B86D]/45'
+                  : 'text-[#B2A699]'
+              }`}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => { setMode('register'); setError(''); }}
+              className={`py-2 rounded-lg text-xs font-semibold transition ${
+                mode === 'register'
+                  ? 'bg-[#D4943A]/28 text-[#F0C276] border border-[#E8B86D]/45'
+                  : 'text-[#B2A699]'
+              }`}
+            >
+              New Member
+            </button>
+          </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            {mode === 'login' && profiles.length > 0 ? (
+            {mode === 'login' ? (
               <div>
-                <label className="block text-xs font-medium text-[#CCC1B5] mb-1.5">
-                  Who&apos;s checking in?
+                <label htmlFor="login-id" className="block text-xs font-medium text-[#CCC1B5] mb-1.5">
+                  Email or Name
                 </label>
-                <div className="grid grid-cols-2 gap-2 max-h-36 overflow-y-auto scrollbar-thin">
-                  {profiles.map((p) => {
-                    const active = String(p.id) === selectedUserId;
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => setSelectedUserId(String(p.id))}
-                        className={`px-3 py-2.5 rounded-xl text-sm font-medium border transition text-left truncate ${
-                          active
-                            ? 'bg-[#D4943A]/15 border-[#D8A256]/45 text-[#F0C276]'
-                            : 'bg-[#141210] border-white/20 text-[#E4DDD3] hover:border-white/20'
-                        }`}
-                      >
-                        {p.name}
-                      </button>
-                    );
-                  })}
-                </div>
+                <input
+                  id="login-id"
+                  type="text"
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                  placeholder="you@example.com or your name"
+                  required
+                  autoComplete="username"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#141210] border border-white/20 text-[#F8F3EC] placeholder-[#766C62] focus:outline-none focus:border-[#D8A256]/50"
+                />
               </div>
             ) : (
               <>
@@ -151,7 +132,22 @@ export default function AuthScreen({ onAuthenticated, initialInviteCode = '' }) 
                     required
                     minLength={2}
                     maxLength={32}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#141210] border border-white/20 text-[#F8F3EC] placeholder-[#9E9386] focus:outline-none focus:border-[#D8A256]/50"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#141210] border border-white/20 text-[#F8F3EC] placeholder-[#766C62] focus:outline-none focus:border-[#D8A256]/50"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="reg-email" className="block text-xs font-medium text-[#CCC1B5] mb-1.5">
+                    Email Address
+                  </label>
+                  <input
+                    id="reg-email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    required
+                    autoComplete="email"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#141210] border border-white/20 text-[#F8F3EC] placeholder-[#766C62] focus:outline-none focus:border-[#D8A256]/50"
                   />
                 </div>
                 <div>
@@ -164,7 +160,7 @@ export default function AuthScreen({ onAuthenticated, initialInviteCode = '' }) 
                     value={inviteCode}
                     onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
                     placeholder="e.g. WORD-4829"
-                    className="w-full px-3.5 py-2 rounded-xl bg-[#141210] border border-white/20 text-sm text-[#F8F3EC] placeholder-[#9E9386] uppercase focus:outline-none focus:border-[#D8A256]/50"
+                    className="w-full px-3.5 py-2 rounded-xl bg-[#141210] border border-white/20 text-sm text-[#F8F3EC] placeholder-[#766C62] uppercase focus:outline-none focus:border-[#D8A256]/50"
                   />
                 </div>
               </>
@@ -184,7 +180,7 @@ export default function AuthScreen({ onAuthenticated, initialInviteCode = '' }) 
                 onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
                 placeholder="••••"
                 required
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#141210] border border-white/20 text-[#F8F3EC] text-center tracking-[0.55em] text-lg placeholder-[#9E9386] focus:outline-none focus:border-[#D8A256]/50"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#141210] border border-white/20 text-[#F8F3EC] text-center tracking-[0.55em] text-lg placeholder-[#766C62] focus:outline-none focus:border-[#D8A256]/50"
               />
             </div>
 
@@ -197,10 +193,16 @@ export default function AuthScreen({ onAuthenticated, initialInviteCode = '' }) 
               disabled={loading}
               className="w-full py-3 rounded-xl font-semibold text-sm text-[#16120E] bg-gradient-to-br from-[#E2A852] to-[#C68029] hover:brightness-105 active:scale-[0.98] transition disabled:opacity-60"
             >
-              {loading ? 'Opening...' : mode === 'register' ? 'Create Profile' : 'Enter'}
+              {loading ? 'Opening...' : mode === 'register' ? 'Create Account' : 'Sign In'}
             </button>
           </form>
         </div>
+
+        <p className="text-center text-[11px] text-[#766C62] mt-4">
+          <a href="/privacy" target="_blank" rel="noreferrer" className="hover:text-[#F0C276] underline underline-offset-2">
+            Privacy Policy
+          </a>
+        </p>
       </div>
     </div>
   );
