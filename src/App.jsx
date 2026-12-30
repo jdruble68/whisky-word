@@ -222,6 +222,9 @@ export default function App() {
               user={user}
               setUser={setUser}
               activeVerse={activeVerse}
+              activeGroup={activeGroup}
+              onOpenGroupsModal={() => setGroupsModalOpen(true)}
+              onRefreshGroups={refreshGroups}
               onLogout={handleLogout}
               showToast={showToast}
             />

@@ -12,7 +12,16 @@ const TIMEZONES = [
   'UTC'
 ];
 
-export default function RemindersTab({ user, setUser, activeVerse, onLogout, showToast }) {
+export default function RemindersTab({
+  user,
+  setUser,
+  activeVerse,
+  activeGroup,
+  onOpenGroupsModal,
+  onRefreshGroups,
+  onLogout,
+  showToast
+}) {
   const initialSettings = user.reminder_times || {};
   const [settings, setSettings] = useState({
     morning: initialSettings.morning || '07:30',
@@ -357,6 +366,86 @@ export default function RemindersTab({ user, setUser, activeVerse, onLogout, sho
           </button>
         </div>
       </div>
+
+      {/* Group Invite Code & Link (for Group Admins) */}
+      {activeGroup && activeGroup.role === 'admin' && activeGroup.invite_code && (
+        <div className="bg-[#24201C] border border-[#E8B86D]/40 rounded-2xl p-4 shadow-lg space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#F0C276]">
+                Group Invite · {activeGroup.name}
+              </span>
+              {activeGroup.pending_count > 0 && (
+                <p className="text-[11px] text-amber-300 mt-0.5">
+                  {activeGroup.pending_count} pending join request(s)
+                </p>
+              )}
+            </div>
+            {onOpenGroupsModal && (
+              <button
+                type="button"
+                onClick={onOpenGroupsModal}
+                className="text-xs font-semibold text-[#F0C276] hover:underline"
+              >
+                Manage Group
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between gap-2 bg-[#141210] px-3 py-2.5 rounded-xl border border-white/15">
+            <span className="font-mono text-base font-bold tracking-wider text-[#F8F3EC]">
+              {activeGroup.invite_code}
+            </span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(activeGroup.invite_code).then(
+                    () => showToast('Invite code copied'),
+                    () => showToast(activeGroup.invite_code)
+                  );
+                }}
+                className="px-2.5 py-1 rounded-lg bg-white/10 text-[11px] font-semibold text-[#F8F3EC]"
+              >
+                Copy Code
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const link = `${window.location.origin}/?join=${activeGroup.invite_code}`;
+                  navigator.clipboard?.writeText(link).then(
+                    () => showToast('Invite link copied'),
+                    () => showToast(link)
+                  );
+                }}
+                className="px-2.5 py-1 rounded-lg bg-[#D4943A]/20 border border-[#D8A256]/35 text-[11px] font-semibold text-[#F0C276]"
+              >
+                Copy Link
+              </button>
+            </div>
+          </div>
+
+          {onRefreshGroups && (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await apiFetch(`/api/groups/${activeGroup.id}/regenerate-code`, { method: 'POST' });
+                    showToast('Generated new invite code');
+                    onRefreshGroups();
+                  } catch (err) {
+                    showToast(err.message);
+                  }
+                }}
+                className="text-[11px] text-[#9E9386] hover:text-[#F0C276]"
+              >
+                Regenerate Code
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Admin: Group Members Overview */}
       {user.is_admin && (
